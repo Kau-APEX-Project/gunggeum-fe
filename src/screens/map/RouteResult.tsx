@@ -78,7 +78,7 @@ export function RouteResult() {
   };
   return <div className="screen-pad"><ScreenHeader title="Your palace route" />
     <div className="route-summary"><strong>{plan.stops.length} {plan.stops.length === 1 ? "stop" : "stops"}</strong><span>About {Math.round(plan.minutes)} min · {(plan.meters / 1000).toFixed(1)} km</span></div>
-    {plan.fromGate && <p className="intro">We couldn't find your position inside the palace, so this route starts and ends at Gwanghwamun Gate.</p>}
+    {plan.fromGate && <p className="route-note">We couldn't find your position inside the palace, so this route starts and ends at Gwanghwamun Gate.</p>}
     {!empty && <div ref={top} className="route-top">
       <div className="route-map"><MapView preview selected={sel} onPickStop={setSel} /></div>
       {picked ? <StopCard key={picked.id} stop={picked} index={sel as number} onClose={() => setSel(null)} />
@@ -89,7 +89,7 @@ export function RouteResult() {
       : <div className="stop-list">{plan.stops.map((stop, i) => <div className={`stop pickable${i === sel ? " selected" : ""}`} key={stop.id} role="button" tabIndex={0} aria-pressed={i === sel}
           onClick={() => pickFromList(i)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickFromList(i); } }}>
           <div className="stop-number">{i + 1}</div><div><strong>{nameOf(stop)}</strong><small>About {stop.stayMin} min here</small></div>{i < plan.stops.length - 1 && <span className="walk">····· {Math.max(1, Math.round(plan.stops[i + 1].walkMin))} min walk</span>}</div>)}</div>}
-    {plan.dropped.length > 0 && !empty && <p className="intro">{plan.dropped.length} {plan.dropped.length === 1 ? "stop was" : "stops were"} left out to fit your time ({plan.dropped.map((d) => `${d.name}: ${REASON[d.reason]}`).join(", ")}).</p>}
+    {plan.dropped.length > 0 && !empty && <p className="route-note">{plan.dropped.length} {plan.dropped.length === 1 ? "stop was" : "stops were"} left out to fit your time ({plan.dropped.map((d) => `${d.name}: ${REASON[d.reason]}`).join(", ")}).</p>}
     <div className="bottom-buttons">{empty
       ? <Button onClick={() => go("T-14")}>Change my request</Button>
       : <><Button onClick={() => { void startNavigation(); go("T-16"); }}><Icon name="route" /> Start navigation</Button>

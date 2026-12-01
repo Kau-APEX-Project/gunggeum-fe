@@ -59,6 +59,8 @@
 
 /* ---------- 코스 결과 (T-15): 지도의 번호를 누르면 사진·설명 ---------- */
 .route-map { position: relative; height: 260px; margin-top: 12px; border: 1px solid var(--color-line); overflow: hidden; }
+/* 코스 요약 바 아래·목록 아래 안내 문구 (.intro 는 제목 바로 밑용이라 위쪽 여백이 -10px 이어서 검은 바와 겹침) */
+.route-note { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
 .route-hint { margin: 8px 0 0; font-size: 11px; color: var(--color-ink); }
 .stop-card { position: relative; margin-top: 12px; border: 1px solid var(--color-ink); background: var(--color-bg); }
 .stop-card .sheet-close { background: var(--color-bg); border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; top: 8px; right: 8px; }
