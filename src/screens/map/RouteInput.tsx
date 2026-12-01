@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
 import { ApiError, type ApiErrorKind } from "@/lib/apiTypes";
 import { getLanguage } from "@/lib/language";
-import { setPlan } from "@/lib/navStore";
+import { setPlan, useNav } from "@/lib/navStore";
 import { buildCoursePlan } from "@/lib/routeStore";
 import { ensureVisitTracking, getVisit } from "@/lib/visitStore";
 
@@ -31,6 +31,7 @@ function errorText(kind?: ApiErrorKind): string {
 
 export function RouteInput() {
   const { routeTime, setRouteTime, routeInterests, setRouteInterests, go } = useApp();
+  const { plan: current } = useNav();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const alive = useRef(true);
@@ -58,6 +59,10 @@ export function RouteInput() {
     return <div className="screen-pad route-loading" role="status"><span className="ask-dots"><i /><i /><i /></span><span>Planning your route…</span></div>;
   }
   return <div className="screen-pad"><ScreenHeader title="Recommend a route" /><p className="intro">We'll create a route that fits your visit.</p>
+    {current && current.stops.length > 0 && <button className="current-route" onClick={() => go("T-15")}>
+      <span><strong>Your current route</strong><small>{current.stops.length} {current.stops.length === 1 ? "stop" : "stops"} · About {Math.round(current.minutes)} min</small></span>
+      <Icon name="chevron" size={18} />
+    </button>}
     <section className="form-section"><h2>How much time do you have?</h2><div className="chips">{["30 min", "60 min", "90+ min"].map((t) => <button key={t} className={routeTime === t ? "selected" : ""} onClick={() => setRouteTime(t)}>{t}</button>)}</div></section>
     <section className="form-section"><h2>What interests you?</h2><p>Choose all that apply</p><div className="chips wrap">{["Architecture", "Royal life", "Gardens", "History"].map((t) => <button key={t} className={routeInterests.includes(t) ? "selected" : ""} onClick={() => setRouteInterests(routeInterests.includes(t) ? routeInterests.filter((x) => x !== t) : [...routeInterests, t])}>{t}</button>)}</div></section>
     <div className="route-sketch"><Icon name="route" size={48} /><span>Your route will start from your current location.</span></div>
