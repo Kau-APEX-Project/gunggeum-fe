@@ -56,3 +56,8 @@
 .code-row button { padding: 0 16px; background: var(--color-ink); color: var(--color-on-dark); font-weight: 700; font-size: 12px; }
 .code-row button:disabled { opacity: .45; }
 .code-entry .field-error { margin: 8px 0 0; }
+
+/* 건물 목록의 작은 사진 */
+.building-thumb { width: 76px; height: 60px; flex: none; overflow: hidden; }
+.building-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.building-thumb .photo-box { width: 100%; height: 100%; }
