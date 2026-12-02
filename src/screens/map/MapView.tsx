@@ -138,7 +138,7 @@ const emptyFc = { type: "FeatureCollection", features: [] };
 
 // 길 안내용 레이어: 경로 선 + 곳 번호 + 내 위치 점 (핀보다 위에 그려짐)
 // onPickStop: 번호를 눌렀을 때 (코스 결과 화면 T-15 에서 그 곳의 사진·설명을 보여 줌)
-function ensureRouteLayers(map: maplibre.Map, onPickStop: (i: number) => void) {
+function ensureRouteLayers(map: maplibre.Map, onPickStop: (i: number) => void, pinsClickable: () => boolean) {
   if (map.getSource(ROUTE_SRC)) return;
   const primary = cssVar("--color-primary", "#BF1F1C");
   map.addSource(ROUTE_SRC, { type: "geojson", data: emptyFc as any });
@@ -166,7 +166,13 @@ function ensureRouteLayers(map: maplibre.Map, onPickStop: (i: number) => void) {
     const hit = near(e.point)[0]?.properties?.i;
     if (hit !== undefined) onPickStop(Number(hit));
   });
-  map.on("mousemove", (e) => { map.getCanvas().style.cursor = near(e.point).length > 0 ? "pointer" : ""; });
+  // 커서: 번호 위, 또는 눌러서 건물로 갈 수 있는 핀 위에서 손가락 모양. 핀의 mouseenter 는 처음 들어갈 때 한 번만 불리므로
+  // 이 핸들러가 핀 위에서도 같은 판단을 해야 커서가 다시 지워지지 않음
+  map.on("mousemove", (e) => {
+    const overStop = near(e.point).length > 0;
+    const overPin = pinsClickable() && !!map.getLayer("gg-pins") && map.queryRenderedFeatures(e.point, { layers: ["gg-pins"] }).length > 0;
+    map.getCanvas().style.cursor = overStop || overPin ? "pointer" : "";
+  });
 }
 
 type MapViewProps = {
@@ -183,6 +189,8 @@ export function MapView({ route = false, preview = false, selected = null, onPic
   const fitKey = useRef("");
   const pickRef = useRef(goToPlace);
   // 코스 미리보기에서는 번호 위에 겹친 건물 핀을 눌러도 건물 화면으로 넘어가지 않게 함
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
   pickRef.current = preview ? () => {} : goToPlace;
   const pickStopRef = useRef(onPickStop);
   pickStopRef.current = onPickStop;
@@ -258,12 +266,12 @@ export function MapView({ route = false, preview = false, selected = null, onPic
   useEffect(() => {
     const map = mapRef.current;
     if (!showRoute || status !== "ready" || !map) return;
-    ensureRouteLayers(map, (i) => pickStopRef.current?.(i));
+    ensureRouteLayers(map, (i) => pickStopRef.current?.(i), () => !previewRef.current);
     const src = (id: string) => map.getSource(id) as maplibre.GeoJSONSource | undefined;
     const pos = visit.position ? [visit.position.lng, visit.position.lat] : null;
     // 선: 미리보기는 코스 전체(곳과 곳 사이 걷는 길을 이어 붙임), 길 안내는 지금 가는 곳까지
     const line: LngLat[] | null = preview
-      ? stops.flatMap((s): LngLat[] => ("coords" in s ? s.coords : []))
+      ? (nav.plan?.stops ?? []).flatMap((s) => s.coords)
       : nav.leg?.coords ?? null;
     src(ROUTE_SRC)?.setData(line && line.length > 1 ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } } as any : emptyFc as any);
     src(STOPS_SRC)?.setData({
