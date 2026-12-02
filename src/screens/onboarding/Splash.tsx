@@ -6,7 +6,7 @@ import { isOnboarded } from "@/lib/onboarding";
 export function Splash() {
   const { go } = useApp();
   return <div className="splash screen-pad">
-    <div className="splash-mark"><Icon name="tour" size={42} /></div>
+    <img className="splash-mark" src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={96} height={96} />
     <h1>GungGeum</h1><p>Your palace guide<br />in your language</p>
     <div className="no-signup"><Icon name="check" size={17} /> No sign-up needed</div>
     <Button onClick={() => go(isOnboarded() ? "T-10" : "T-01")}>{isOnboarded() ? "Continue" : "Start"}</Button>
