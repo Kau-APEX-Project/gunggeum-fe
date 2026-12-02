@@ -1,5 +1,6 @@
 {
-  "description": "Personal productivity dashboard combining weather updates, calendar events, and task management to help users stay organized and efficient daily.",
+  "title": "GungGeum",
+  "description": "Gyeongbokgung Palace mobile guide in your language",
   "robots": {
     "index": false
   },
