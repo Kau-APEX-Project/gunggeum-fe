@@ -31,7 +31,7 @@ export function Navigation() {
   }
 
   const nameOf = (s: { name: { en: string; th: string } }) => (lang === "th" && s.name.th ? s.name.th : s.name.en);
-  const fromGate = nav.plan?.fromGate;
+  const fromGate = !nav.single && nav.plan?.fromGate; // 한 곳만 안내할 때는 코스의 출발 안내를 붙이지 않음
   let title = "Finding your route…";
   let sub = fromGate ? "Starting from Gwanghwamun Gate" : "";
   if (nav.status === "error") { title = "We couldn't load the route"; sub = "Please check your connection and try again."; }

@@ -4,10 +4,12 @@ import { MapView } from "@/screens/map/MapView";
 import { useApp } from "@/context/AppContext";
 import { usePlaces } from "@/data/places";
 import { setGuideTrack } from "@/lib/audioStore";
+import { useNav } from "@/lib/navStore";
 import { useOnline } from "@/lib/online";
 import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import { clearArrival, ensureVisitTracking, representative, useVisit } from "@/lib/visitStore";
 import { NoticeBanner } from "@/components/layout/NoticeBanner";
+import type { ScreenId } from "@/types";
 
 // 이런 저런 이유로 실서비스 화면에서는 진입 버튼을 숨김
 const SHOW_HANBOK = SHOW_PROTOTYPE;
@@ -21,6 +23,10 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   // 이미 위치 허용을 해 둔 사람은 지도 홈에 들어올 때 방문 판정을 자동으로 시작
   useEffect(() => { ensureVisitTracking(); }, []);
   const weak = !state && visit.tracking === "on" && visit.weakGps; // 실제 위치 정확도가 계속 나쁠 때 (S-03)
+  // 길 안내 중이면 안내 화면으로, 만들어 둔 코스가 있으면 그 코스로 돌아감 (다른 메뉴에 다녀와도 고른 코스가 사라지지 않게)
+  const nav = useNav();
+  const routeFab: { to: ScreenId; label: string } = nav.status === "active" || nav.status === "loading" ? { to: "T-16", label: "Resume navigation" }
+    : nav.plan && nav.plan.stops.length > 0 ? { to: "T-15", label: "View my route" } : { to: "T-14", label: "Recommend a route" };
   const arrived = visit.arrival ? representative(places, visit.arrival.poiId) : undefined; // 방금 도착한 장소의 대표 (없으면 시안 예시)
   const play = () => { setGuideTrack(arrived ?? null); setAudio(true); setAudioPlaying(true); if (arrived) goToPlace(arrived.id); else go("T-12"); clearArrival(); };
   return <div className="map-screen">
@@ -32,7 +38,7 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
       {SHOW_HANBOK && !state && servicesOpen && <div className="services-menu"><button onClick={() => { setServicesOpen(false); go("T-60"); }}>Hanbok rental <Icon name="chevron" size={13} /></button></div>}</div>
     <MapView />
     {SHOW_HANBOK && !state && screen === "T-10" && !hanbokHidden && <div className="hanbok-card"><div><strong>Experience Gyeongbokgung in hanbok</strong><small>Find nearby hanbok rentals</small><button className="hide-this" onClick={() => setHanbokHidden(true)}>Hide this</button></div><button className="card-cta" onClick={() => go("T-60")}>Hanbok rental</button></div>}
-    <button className="route-fab" onClick={() => go("T-14")}><Icon name="route" size={18} /> Recommend a route</button>
+    <button className="route-fab" onClick={() => go(routeFab.to)}><Icon name="route" size={18} /> {routeFab.label}</button>
     {SHOW_PROTOTYPE && state !== "gps" && <button className="simulate" onClick={() => go("T-13")}>Simulate arrival</button>}
     {(state === "arrival" || screen === "T-13") && <div className="arrival-toast"><Icon name="location" /><span>You've arrived at <strong>{arrived?.en ?? "Geunjeongjeon"}</strong></span><button onClick={play}>Play guide <Icon name="play" size={14} /></button></div>}
   </div>;

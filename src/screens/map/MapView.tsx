@@ -7,6 +7,7 @@ import { useApp } from "@/context/AppContext";
 import { assetUrl } from "@/lib/assets";
 import { isFeatured, usePlaces, type Place } from "@/data/places";
 import { useNav } from "@/lib/navStore";
+import type { LngLat } from "@/lib/routeStore";
 import { useVisit } from "@/lib/visitStore";
 
 const ml = ((maplibre as any).default ?? maplibre) as typeof maplibre;
@@ -131,11 +132,13 @@ function ensurePlaceLayers(map: maplibre.Map, onPick: (id: string) => void) {
   map.on("mouseleave", "gg-pins", () => { map.getCanvas().style.cursor = ""; });
 }
 
+const NO_STOPS: never[] = [];
 const ROUTE_SRC = "gg-route", STOPS_SRC = "gg-route-stops", ME_SRC = "gg-me";
 const emptyFc = { type: "FeatureCollection", features: [] };
 
 // 길 안내용 레이어: 경로 선 + 곳 번호 + 내 위치 점 (핀보다 위에 그려짐)
-function ensureRouteLayers(map: maplibre.Map) {
+// onPickStop: 번호를 눌렀을 때 (코스 결과 화면 T-15 에서 그 곳의 사진·설명을 보여 줌)
+function ensureRouteLayers(map: maplibre.Map, onPickStop: (i: number) => void, pinsClickable: () => boolean) {
   if (map.getSource(ROUTE_SRC)) return;
   const primary = cssVar("--color-primary", "#BF1F1C");
   map.addSource(ROUTE_SRC, { type: "geojson", data: emptyFc as any });
@@ -156,16 +159,45 @@ function ensureRouteLayers(map: maplibre.Map) {
     paint: { "text-color": "#ffffff" },
   } as any);
   map.addLayer({ id: "gg-me-dot", type: "circle", source: ME_SRC, paint: { "circle-radius": 7, "circle-color": "#1c7ed6", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } } as any);
+  // 번호는 작아서 손가락으로 누르기 어려우므로 주변 14px 안에서 가장 가까운 번호를 고름
+  const TAP = 14;
+  const near = (p: maplibre.Point) => map.queryRenderedFeatures([[p.x - TAP, p.y - TAP], [p.x + TAP, p.y + TAP]], { layers: ["gg-route-stops"] });
+  map.on("click", (e) => {
+    const hit = near(e.point)[0]?.properties?.i;
+    if (hit !== undefined) onPickStop(Number(hit));
+  });
+  // 커서: 번호 위, 또는 눌러서 건물로 갈 수 있는 핀 위에서 손가락 모양. 핀의 mouseenter 는 처음 들어갈 때 한 번만 불리므로
+  // 이 핸들러가 핀 위에서도 같은 판단을 해야 커서가 다시 지워지지 않음
+  map.on("mousemove", (e) => {
+    const overStop = near(e.point).length > 0;
+    const overPin = pinsClickable() && !!map.getLayer("gg-pins") && map.queryRenderedFeatures(e.point, { layers: ["gg-pins"] }).length > 0;
+    map.getCanvas().style.cursor = overStop || overPin ? "pointer" : "";
+  });
 }
 
-// route = true 면 길 안내 선을 그림 (T-16). 아니면 핀만 보이는 일반 지도
-export function MapView({ route = false }: { route?: boolean }) {
+type MapViewProps = {
+  route?: boolean;                         // true 면 길 안내 선을 그림 (T-16). 아니면 핀만 보이는 일반 지도
+  preview?: boolean;                       // true 면 만들어 둔 코스(plan) 전체를 번호와 함께 보여 줌 (T-15). 안내 시작 전이라 route 없이도 그림
+  selected?: number | null;                // preview 에서 지금 고른 번호 (0부터)
+  onPickStop?: (i: number) => void;        // preview 에서 번호를 눌렀을 때
+};
+
+export function MapView({ route = false, preview = false, selected = null, onPickStop }: MapViewProps) {
   const { goToPlace } = useApp();
   const nav = useNav();
   const visit = useVisit();
   const fitKey = useRef("");
   const pickRef = useRef(goToPlace);
-  pickRef.current = goToPlace;
+  // 코스 미리보기에서는 번호 위에 겹친 건물 핀을 눌러도 건물 화면으로 넘어가지 않게 함
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
+  pickRef.current = preview ? () => {} : goToPlace;
+  const pickStopRef = useRef(onPickStop);
+  pickStopRef.current = onPickStop;
+  const showRoute = route || preview;
+  // 지도에 번호로 그릴 곳: 미리보기는 코스 전체, 길 안내는 안내 중인 순서
+  const stops = preview ? (nav.plan?.stops ?? NO_STOPS) : nav.steps;
+  const startPos = !nav.single ? nav.plan?.start : undefined;
 
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibre.Map | null>(null);
@@ -233,30 +265,35 @@ export function MapView({ route = false }: { route?: boolean }) {
   // 경로 선·곳 번호·내 위치 데이터 넣기
   useEffect(() => {
     const map = mapRef.current;
-    if (!route || status !== "ready" || !map) return;
-    ensureRouteLayers(map);
+    if (!showRoute || status !== "ready" || !map) return;
+    ensureRouteLayers(map, (i) => pickStopRef.current?.(i), () => !previewRef.current);
     const src = (id: string) => map.getSource(id) as maplibre.GeoJSONSource | undefined;
     const pos = visit.position ? [visit.position.lng, visit.position.lat] : null;
-    src(ROUTE_SRC)?.setData(nav.leg ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: nav.leg.coords } } as any : emptyFc as any);
+    // 선: 미리보기는 코스 전체(곳과 곳 사이 걷는 길을 이어 붙임), 길 안내는 지금 가는 곳까지
+    const line: LngLat[] | null = preview
+      ? (nav.plan?.stops ?? []).flatMap((s) => s.coords)
+      : nav.leg?.coords ?? null;
+    src(ROUTE_SRC)?.setData(line && line.length > 1 ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } } as any : emptyFc as any);
     src(STOPS_SRC)?.setData({
       type: "FeatureCollection",
-      features: nav.steps.map((s, i) => ({ type: "Feature", properties: { n: String(i + 1), current: i === nav.idx }, geometry: { type: "Point", coordinates: s.pin } })),
+      features: stops.map((s, i) => ({ type: "Feature", properties: { i, n: String(i + 1), current: preview ? i === selected : i === nav.idx }, geometry: { type: "Point", coordinates: s.pin } })),
     } as any);
     src(ME_SRC)?.setData(pos ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: pos } }] } as any : emptyFc as any);
-  }, [route, status, nav.leg, nav.steps, nav.idx, visit.position]);
+  }, [showRoute, preview, status, nav.leg, stops, nav.idx, selected, visit.position]);
 
   // 안내를 시작할 때 코스 전체가 보이게 한 번 맞춤
   useEffect(() => {
     const map = mapRef.current;
-    if (!route || status !== "ready" || !map || nav.steps.length === 0) return;
-    const key = nav.steps.map((s) => s.id).join(",");
+    if (!showRoute || status !== "ready" || !map || stops.length === 0) return;
+    const key = stops.map((s) => s.id).join(",");
     if (fitKey.current === key) return;
     fitKey.current = key;
-    const pts = [...nav.steps.map((s) => s.pin), ...(nav.plan ? [nav.plan.start] : [])];
+    const pts = [...stops.map((s) => s.pin), ...(startPos ? [startPos] : [])];
     const b = new ml.LngLatBounds(pts[0], pts[0]);
     pts.forEach((p) => b.extend(p));
-    map.fitBounds(b, { padding: { top: 130, bottom: 150, left: 40, right: 40 }, maxZoom: 18, duration: 600 });
-  }, [route, status, nav.steps, nav.plan]);
+    // 길 안내는 위아래에 안내 카드가 있어 여백이 크고, 미리보기는 지도만 보이므로 여백이 작음
+    map.fitBounds(b, { padding: preview ? { top: 30, bottom: 30, left: 30, right: 30 } : { top: 130, bottom: 150, left: 40, right: 40 }, maxZoom: 18, duration: preview ? 0 : 600 });
+  }, [showRoute, preview, status, stops, startPos]);
 
   return <div style={{ position: "absolute", inset: 0, zIndex: 0, background: "var(--color-map)" }}>
     <div ref={box} style={{ position: "absolute", inset: 0 }} />
