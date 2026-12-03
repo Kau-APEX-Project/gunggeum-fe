@@ -80,3 +80,8 @@
 .current-route > span { display: flex; flex-direction: column; gap: 3px; }
 .current-route strong { font-size: 13px; }
 .current-route small { font-size: 10px; }
+
+/* 건물 목록의 작은 사진 */
+.building-thumb { width: 76px; height: 60px; flex: none; overflow: hidden; }
+.building-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.building-thumb .photo-box { width: 100%; height: 100%; }

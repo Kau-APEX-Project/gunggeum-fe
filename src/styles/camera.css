@@ -26,3 +26,6 @@
 .cam-small { text-align: left; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: 8px; }
 .cam-small strong { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cam-small small { font-size: 10px; }
+
+/* 인식 결과의 큰 사진 (서버 카드 사진) */
+.cand-img { display: block; object-fit: cover; }

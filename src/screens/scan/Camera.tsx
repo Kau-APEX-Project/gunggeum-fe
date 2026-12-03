@@ -5,6 +5,8 @@ import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
 import { useApp } from "@/context/AppContext";
 import { typeLabel, usePlaces, type Place } from "@/data/places";
+import { assetUrl } from "@/lib/assets";
+import { useCard } from "@/lib/cards";
 import { LOW_SCORE_WARNING, SINGLE_RESULT_MIN } from "@/lib/cameraConfig";
 import {
   cameraErrorText,
@@ -25,6 +27,14 @@ function describe(c: CameraCandidate, places: Place[]) {
   const serial = c.card_id ? Number(c.card_id.replace(/^b-/, "")) : NaN;
   const place = places.find((p) => p.serial === serial);
   return { name: place?.en ?? c.name_ko, ko: c.name_ko, type: place ? typeLabel(place.category) : "" };
+}
+
+// 인식 결과의 큰 사진. 서버 카드(b-<번호>)의 사진을 쓰고, 카드·사진이 없거나 불러오지 못하면 사진 자리 표시를 보여 줌
+function CandidatePhoto({ cardId, name }: { cardId?: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  const { card } = useCard(cardId ?? null);
+  const src = card?.photo && !failed ? assetUrl(card.photo) : null;
+  return src ? <img className="photo-box cand-img" src={src} alt="" decoding="async" onError={() => setFailed(true)} /> : <Photo label={name} />;
 }
 
 // 세 화면이 같은 컴포넌트를 사용
@@ -135,7 +145,7 @@ export function Camera({ result }: { result?: "high" | "low" }) {
       {photoBg}{topBar}
       <div className="scan-sheet"><div className="sheet-handle" />
         {noMatch ? otherPanel : <>
-          <div className="match-row"><Photo label={topInfo.name} /><div><span className="match">Best match · {percent(top.score)}</span><h2>This is<br />{topInfo.name}</h2></div></div>
+          <div className="match-row"><CandidatePhoto cardId={top.card_id} name={topInfo.name} /><div><span className="match">Best match · {percent(top.score)}</span><h2>This is<br />{topInfo.name}</h2></div></div>
           <p className="cam-note">Score from the recognition model, not a guarantee.</p>
           {errorLine}
           <div className="two-buttons">
@@ -160,7 +170,7 @@ export function Camera({ result }: { result?: "high" | "low" }) {
           : <p className="cam-sub">We found a few possible matches.</p>}
         {errorLine}
         <button className="cam-top-card" onClick={() => chooseCandidate(top)}>
-          <Photo label={topInfo.name} />
+          <CandidatePhoto cardId={top.card_id} name={topInfo.name} />
           <span className="cam-card-text"><strong>{topInfo.name}</strong><small>{topInfo.ko}{topInfo.type ? ` · ${topInfo.type}` : ""}</small></span>
           <b className="cam-score">{percent(top.score)}</b>
         </button>

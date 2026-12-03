@@ -13,6 +13,9 @@ import { useVisit } from "@/lib/visitStore";
 const ml = ((maplibre as any).default ?? maplibre) as typeof maplibre;
 
 const SRC = "gg-places";
+// 지도를 움직일 수 있는 범위: 전각이 모여 있는 곳에서 이만큼(도 단위, 약 300~350m) 더 나가면 막힘
+const PAN_MARGIN_LNG = 0.0035;
+const PAN_MARGIN_LAT = 0.003;
 const LABEL_MIN_ZOOM = 16.5; 
 const HIDDEN_LAYERS = new Set(["osm-ways-line", "user-pins-circle"]);
 
@@ -256,6 +259,11 @@ export function MapView({ route = false, preview = false, selected = null, onPic
     if (status !== "ready" || !map) return;
     ensurePlaceLayers(map, (id) => pickRef.current(id));
     const shown = places.filter(isFeatured);
+    // 지도를 끌다 궁 밖으로 멀리 나가 길을 잃지 않도록, 전각이 있는 범위에서 조금만 더 벗어나게 함
+    if (shown.length > 0) {
+      const lngs = shown.map((p) => p.lng), lats = shown.map((p) => p.lat);
+      map.setMaxBounds([[Math.min(...lngs) - PAN_MARGIN_LNG, Math.min(...lats) - PAN_MARGIN_LAT], [Math.max(...lngs) + PAN_MARGIN_LNG, Math.max(...lats) + PAN_MARGIN_LAT]]);
+    }
     (map.getSource(SRC) as maplibre.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: shown.map(toFeature),
