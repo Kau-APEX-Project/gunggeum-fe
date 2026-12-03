@@ -65,6 +65,50 @@ export function AudioPlayer() {
     box.scrollTo({ top: el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2, behavior: calm ? "auto" : "smooth" });
   }, [showing, active]);
 
+  // 화면을 끄거나 알림창을 내렸을 때 보이는 미디어 카드(잠금 화면·알림창)에 건물 이름과 앱 아이콘을 알려 줌
+  // 이걸 지정하지 않으면 브라우저가 페이지 제목이나 주소로 대신 채워서 앱 이름·아이콘이 이상하게 보임
+  useEffect(() => {
+    if (!audio || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const ms = navigator.mediaSession;
+    const icon = (file: string) => new URL(`${import.meta.env.BASE_URL}${file}`, window.location.href).href;
+    try {
+      ms.metadata = new MediaMetadata({
+        title: track.title,
+        artist: "Gyeongbokgung Palace",
+        album: "GungGeum",
+        artwork: [
+          { src: icon("apple-touch-icon.png"), sizes: "180x180", type: "image/png" }, // 아이폰 잠금 화면용
+          { src: icon("pwa-192x192.png"), sizes: "192x192", type: "image/png" },
+          { src: icon("pwa-512x512.png"), sizes: "512x512", type: "image/png" },
+        ],
+      });
+    } catch { /* 지원하지 않는 기기에서는 무시 */ }
+    return () => { try { ms.metadata = null; } catch { /* 무시 */ } };
+  }, [audio, track.title]);
+
+  // 잠금 화면·알림창의 재생/일시정지/위치 이동 버튼이 앱과 같이 움직이게 함
+  useEffect(() => {
+    if (!audio || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const ms = navigator.mediaSession;
+    const set = (action: MediaSessionAction, fn: MediaSessionActionHandler | null) => { try { ms.setActionHandler(action, fn); } catch { /* 지원하지 않는 동작은 무시 */ } };
+    set("play", () => setAudioPlaying(true));
+    set("pause", () => setAudioPlaying(false));
+    set("seekto", (d) => { const el = ref.current; if (el && typeof d.seekTime === "number") el.currentTime = d.seekTime; });
+    set("seekbackward", (d) => { const el = ref.current; if (el) el.currentTime = Math.max(0, el.currentTime - (d.seekOffset ?? 10)); });
+    set("seekforward", (d) => { const el = ref.current; if (el) el.currentTime = Math.min(el.duration || Infinity, el.currentTime + (d.seekOffset ?? 10)); });
+    return () => { (["play", "pause", "seekto", "seekbackward", "seekforward"] as MediaSessionAction[]).forEach((a) => set(a, null)); };
+  }, [audio, setAudioPlaying]);
+
+  useEffect(() => {
+    if (!audio || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.playbackState = audioPlaying ? "playing" : "paused"; } catch { /* 무시 */ }
+  }, [audio, audioPlaying]);
+
+  useEffect(() => {
+    if (!audio || typeof navigator === "undefined" || !("mediaSession" in navigator) || !Number.isFinite(duration) || duration <= 0) return;
+    try { navigator.mediaSession.setPositionState({ duration, position: Math.min(time, duration), playbackRate: 1 }); } catch { /* 무시 */ }
+  }, [audio, duration, time]);
+
   if (!audio) return null;
 
   const seek = (e: MouseEvent<HTMLDivElement>) => {
