@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useApp } from "@/context/AppContext";
+import { useT } from "@/i18n";
 import { assetUrl } from "@/lib/assets";
 import { isFeatured, usePlaces, type Place } from "@/data/places";
 import { useNav } from "@/lib/navStore";
@@ -187,6 +188,7 @@ type MapViewProps = {
 
 export function MapView({ route = false, preview = false, selected = null, onPickStop }: MapViewProps) {
   const { goToPlace } = useApp();
+  const t = useT();
   const nav = useNav();
   const visit = useVisit();
   const fitKey = useRef("");
@@ -306,7 +308,7 @@ export function MapView({ route = false, preview = false, selected = null, onPic
   return <div style={{ position: "absolute", inset: 0, zIndex: 0, background: "var(--color-map)" }}>
     <div ref={box} style={{ position: "absolute", inset: 0 }} />
     {status !== "ready" && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 12, color: "var(--color-ink)", pointerEvents: "none" }}>
-      {status === "error" ? "Map unavailable" : "Loading map…"}
+      {status === "error" ? t("map.unavailable") : t("map.loading")}
     </div>}
     {import.meta.env.DEV && notes.length > 0 && <div style={{ position: "absolute", top: 72, left: 6, right: 96, zIndex: 2, background: "rgba(255,255,255,.93)", color: "#b00020", fontSize: 10, lineHeight: 1.35, padding: "4px 6px", borderRadius: 6, pointerEvents: "none", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
       {notes.join("\n")}

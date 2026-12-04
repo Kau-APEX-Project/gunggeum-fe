@@ -5,6 +5,8 @@ import { Photo } from "@/components/ui/Photo";
 import { buildings } from "@/data/buildings";
 import { usePlaces } from "@/data/places";
 import { useApp } from "@/context/AppContext";
+import { useT } from "@/i18n";
+import { localized, termCategoryLabel } from "@/i18n/labels";
 import { assetUrl } from "@/lib/assets";
 import { useCard } from "@/lib/cards";
 import { useLanguage } from "@/lib/language";
@@ -17,6 +19,7 @@ const CLAMP = 280; // 긴 설명은 앞부분만 보이고 Read more 로 펼침
 export function ProperNounSheet() {
   const { noun, setNoun, go, goToPlace } = useApp();
   const lang = useLanguage();
+  const t = useT();
   const { places } = usePlaces();
   const cardId = noun?.startsWith("card:") ? noun.slice(5) : null;
   const card = useCard(cardId);
@@ -29,8 +32,8 @@ export function ProperNounSheet() {
   // ---------- 서버 카드 ----------
   if (cardId) {
     const c = card.card;
-    const title = c ? (lang === "th" ? c.name_th ?? c.name_en : c.name_en) ?? c.name : "";
-    const body = c ? (lang === "th" ? c.text_th : c.text_en) ?? c.text : "";
+    const title = c ? localized(c, "name", lang) ?? c.name : "";
+    const body = c ? localized(c, "text", lang) ?? c.text : "";
     const long = body.length > CLAMP;
     const shown = expanded || !long ? body : `${body.slice(0, CLAMP).trimEnd()}…`;
     const serial = c?.type === "building" ? Number(c.id.replace(/^b-/, "")) : NaN;
@@ -39,19 +42,19 @@ export function ProperNounSheet() {
     return <div className="sheet-backdrop" onClick={close}>
       <section className="bottom-sheet card-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <button className="sheet-close" onClick={close} aria-label="Close"><Icon name="close" /></button>
-        {card.status === "loading" && <p className="card-status" role="status">Loading…</p>}
-        {card.status === "error" && <><p className="card-status">We couldn't load this card.</p><button className="text-link" onClick={card.reload}>Try again</button></>}
+        <button className="sheet-close" onClick={close} aria-label={t("common.close")}><Icon name="close" /></button>
+        {card.status === "loading" && <p className="card-status" role="status">{t("common.loading")}</p>}
+        {card.status === "error" && <><p className="card-status">{t("card.loadFail")}</p><button className="text-link" onClick={card.reload}>{t("common.tryAgain")}</button></>}
         {c && <>
           {photoOk
             ? <div className="sheet-photo"><img src={assetUrl(c.photo!)} alt={title} onError={() => setFailedPhoto(c.photo)} /></div>
             : <Photo label={title} className="sheet-photo" />}
-          {photoOk && (c.photo_source || c.photo_license) && <p className="photo-caption">Photo: {[c.photo_source, c.photo_license].filter(Boolean).join(" · ")}</p>}
-          <span className="tag">{c.type === "building" ? "Building" : c.category ?? "Term"}</span>
+          {photoOk && (c.photo_source || c.photo_license) && <p className="photo-caption">{t("photo.credit", { credit: [c.photo_source, c.photo_license].filter(Boolean).join(" · ") })}</p>}
+          <span className="tag">{c.type === "building" ? t("place.type.building") : termCategoryLabel(c.category, t)}</span>
           <h2>{title}</h2><p className="korean">{c.name}</p>
           <p>{shown}</p>
-          {long && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? "Show less" : "Read more"}</button>}
-          {c.type === "building" && <button className="text-link" onClick={() => { close(); if (place) goToPlace(place.id); else go("T-12"); }}>Open building guide <Icon name="chevron" size={16} /></button>}
+          {long && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? t("card.showLess") : t("card.readMore")}</button>}
+          {c.type === "building" && <button className="text-link" onClick={() => { close(); if (place) goToPlace(place.id); else go("T-12"); }}>{t("detail.openGuide")} <Icon name="chevron" size={16} /></button>}
         </>}
       </section>
     </div>;

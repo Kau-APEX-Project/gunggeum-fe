@@ -3,7 +3,9 @@ import "@/styles/connect.css";
 import { ScreenHeader } from "@/components/layout/ScreenHeader";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
-import { askErrorText } from "@/lib/apiTypes";
+import { askErrorKey } from "@/i18n/errors";
+import { placeName } from "@/i18n/labels";
+import { useT, type TFunction } from "@/i18n";
 import { retryTurn, useAskTurns, type AskTurn } from "@/lib/askStore";
 import { useLanguage } from "@/lib/language";
 import { navigateTo, navigateToStop } from "@/lib/navStore";
@@ -28,16 +30,18 @@ const SAMPLE: Record<ChatMode, string> = {
 };
 
 function Loading() {
-  return <div className="ask-loading" role="status"><span className="ask-dots"><i /><i /><i /></span>Finding sources…</div>;
+  const t = useT();
+  return <div className="ask-loading" role="status"><span className="ask-dots"><i /><i /><i /></span>{t("ask.finding")}</div>;
 }
 
-const meterText = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
-const minText = (m: number) => `${Math.max(1, Math.round(m))} min`;
+const meterText = (m: number, t: TFunction) => (m >= 1000 ? t("unit.km", { n: (m / 1000).toFixed(1) }) : t("unit.m", { n: Math.max(10, Math.round(m / 10) * 10) }));
+const minText = (m: number, t: TFunction) => t("unit.min", { n: Math.max(1, Math.round(m)) });
 type AskAction = NonNullable<AskTurn["action"]>;
 
 // 길 묻기(T-43): 목적지까지 걸어서 거리·시간을 보여 주고 안내를 시작하는 버튼
 function RouteCard({ to }: { to: string }) {
   const { go } = useApp();
+  const t = useT();
   const pos = useVisit().position;
   const [info, setInfo] = useState<"loading" | "error" | { meters: number; minutes: number; fromGate: boolean }>("loading");
   useEffect(() => {
@@ -52,16 +56,16 @@ function RouteCard({ to }: { to: string }) {
     return () => { off = true; };
   }, [to, pos?.lat, pos?.lng]);
 
-  if (info === "loading") return <div className="map-soon"><small>Finding the walking route…</small></div>;
+  if (info === "loading") return <div className="map-soon"><small>{t("ask.route.finding")}</small></div>;
   if (info === "error") return <div className="map-soon">
-    <Icon name="route" size={26} /><strong>We couldn't find a walking route</strong>
-    <small>Please find the building on the map or in the list.</small>
-    <button className="ask-btn" onClick={() => go("T-10")}>Open the map</button>
+    <Icon name="route" size={26} /><strong>{t("ask.route.none")}</strong>
+    <small>{t("ask.route.noneHint")}</small>
+    <button className="ask-btn" onClick={() => go("T-10")}>{t("ask.openMap")}</button>
   </div>;
   return <div className="map-soon">
-    <Icon name="route" size={26} /><strong>{meterText(info.meters)} · {minText(info.minutes)} on foot</strong>
-    <small>{info.fromGate ? "Measured from Gwanghwamun Gate because your position isn't available." : "Measured from your current position."}</small>
-    <button className="ask-btn" onClick={() => { void navigateTo(to); go("T-16"); }}>Start navigation</button>
+    <Icon name="route" size={26} /><strong>{t("ask.route.onFoot", { dist: meterText(info.meters, t), time: minText(info.minutes, t) })}</strong>
+    <small>{info.fromGate ? t("ask.fromGate") : t("ask.fromHere")}</small>
+    <button className="ask-btn" onClick={() => { void navigateTo(to); go("T-16"); }}>{t("ask.route.start")}</button>
   </div>;
 }
 
@@ -69,6 +73,7 @@ function RouteCard({ to }: { to: string }) {
 function AmenityCard({ category }: { category: "restroom" | "bench" | "water" }) {
   const { go } = useApp();
   const lang = useLanguage();
+  const t = useT();
   const pos = useVisit().position;
   const [list, setList] = useState<"loading" | "error" | { stop: RouteStop; meters: number; minutes: number }[]>("loading");
   const [fromGate, setFromGate] = useState(false);
@@ -83,34 +88,36 @@ function AmenityCard({ category }: { category: "restroom" | "bench" | "water" })
     return () => { off = true; };
   }, [category, pos?.lat, pos?.lng]);
 
-  if (list === "loading") return <div className="map-soon"><small>Finding the nearest spots…</small></div>;
+  if (list === "loading") return <div className="map-soon"><small>{t("ask.amenity.finding")}</small></div>;
   if (list === "error" || list.length === 0) return <div className="map-soon">
-    <Icon name="location" size={26} /><strong>We couldn't find a nearby spot</strong>
-    <button className="ask-btn" onClick={() => go("T-10")}>Open the map</button>
+    <Icon name="location" size={26} /><strong>{t("ask.amenity.none")}</strong>
+    <button className="ask-btn" onClick={() => go("T-10")}>{t("ask.openMap")}</button>
   </div>;
   return <div className="map-soon">
-    <Icon name="location" size={26} /><strong>Nearest on foot</strong>
-    <small>{fromGate ? "Measured from Gwanghwamun Gate because your position isn't available." : "Tap one to get walking directions."}</small>
+    <Icon name="location" size={26} /><strong>{t("ask.amenity.title")}</strong>
+    <small>{fromGate ? t("ask.fromGate") : t("ask.amenity.tap")}</small>
     <div className="ask-actions">{list.map((item, i) => <button key={item.stop.id} className="ask-btn" onClick={() => { void navigateToStop(item.stop); go("T-16"); }}>
-      {(lang === "th" ? item.stop.name.th : item.stop.name.en)} {i + 1} · {meterText(item.meters)} · {minText(item.minutes)}</button>)}</div>
+      {placeName(item.stop.name, lang)} {i + 1} · {meterText(item.meters, t)} · {minText(item.minutes, t)}</button>)}</div>
   </div>;
 }
 
 // 서버가 준 action 에 맞는 카드 (action 이 없으면 시안 예시용 안내)
 function MapCard({ action, kind }: { action?: AskAction | null; kind: "route" | "amenity" }) {
   const { go } = useApp();
+  const t = useT();
   if (action?.type === "route") return <RouteCard to={action.to} />;
   if (action?.type === "amenity") return <AmenityCard category={action.category} />;
   return <div className="map-soon">
     <Icon name={kind === "route" ? "route" : "location"} size={26} />
-    <strong>Walking directions appear here</strong>
-    <small>{kind === "route" ? "Ask for a building to see how to get there." : "Ask for a restroom, bench or water to see the nearest spots."}</small>
-    <button className="ask-btn" onClick={() => go("T-10")}>Open the map</button>
+    <strong>{t("ask.map.title")}</strong>
+    <small>{kind === "route" ? t("ask.map.routeHint") : t("ask.map.amenityHint")}</small>
+    <button className="ask-btn" onClick={() => go("T-10")}>{t("ask.openMap")}</button>
   </div>;
 }
 
 export function Chat({ mode = "answer" }: { mode?: ChatMode }) {
   const { screen, setNoun, chatQuestion, go } = useApp();
+  const t = useT();
   const turns = useAskTurns();
   const endRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef(screen);
@@ -126,25 +133,25 @@ export function Chat({ mode = "answer" }: { mode?: ChatMode }) {
   function bot(turn: AskTurn) {
     if (turn.status === "loading") return <Loading />;
     if (turn.status === "error") return <>
-      <p>{askErrorText(turn.errorKind)}</p>
-      <div className="ask-actions"><button className="ask-btn" onClick={() => retry(turn.id)}>Try again</button></div>
+      <p>{t(askErrorKey(turn.errorKind))}</p>
+      <div className="ask-actions"><button className="ask-btn" onClick={() => retry(turn.id)}>{t("common.tryAgain")}</button></div>
     </>;
     return <>
       <AnswerText text={turn.answer ?? ""} onCard={onCard} />
-      {turn.kind === "noEvidence" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-11")}>Browse the building list</button></div>}
+      {turn.kind === "noEvidence" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-11")}>{t("ask.browse")}</button></div>}
       {(turn.kind === "route" || turn.kind === "amenity") && <MapCard action={turn.action} kind={turn.kind} />}
     </>;
   }
 
-  return <div className="chat-screen"><ScreenHeader title="Ask GungGeum" /><div className="chat-body">
+  return <div className="chat-screen"><ScreenHeader title={t("ask.title")} /><div className="chat-body">
     {turns.length === 0
       ? <>
         <div className="user-bubble">{chatQuestion}</div>
         <div className="bot-row"><span className="bot-icon">G</span><div className="bot-copy">
           <AnswerText text={SAMPLE[mode]} onCard={onCard} />
-          {mode === "noEvidence" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-11")}>Browse the building list</button></div>}
+          {mode === "noEvidence" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-11")}>{t("ask.browse")}</button></div>}
           {(mode === "route" || mode === "amenity") && <MapCard kind={mode} />}
-          {mode === "rateLimited" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-40")}>Try again</button></div>}
+          {mode === "rateLimited" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-40")}>{t("common.tryAgain")}</button></div>}
         </div></div></>
       : turns.map((turn) => <Fragment key={turn.id}>
         <div className="user-bubble">{turn.question}</div>
