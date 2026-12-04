@@ -13,7 +13,7 @@ export const AUDIO_DIR = "audio";
 export const AUDIO_EXT = "mp4"; // 음성 파일 확장자가 바뀌면 여기 한 줄만 고침
 // 음성·가사 파일이 준비된 언어. 태국어 파일(_th)이 생기면 "th" 를 추가하면 됨.
 // 목록에 없는 언어를 쓰는 사람은 영어 파일을 듣게 됨.
-export const AUDIO_LANGS: Lang[] = ["en"];
+export const AUDIO_LANGS: Lang[] = ["en", "th"];
 
 export type AudioTrack = { src: string; title: string; lyricsSrc?: string; missing?: boolean };
 type PlaceLike = { serial: number; ko: string; en: string; th?: string };
