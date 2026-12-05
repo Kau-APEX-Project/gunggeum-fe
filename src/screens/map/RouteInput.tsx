@@ -10,6 +10,7 @@ import { getLanguage } from "@/lib/language";
 import { setPlan, useNav } from "@/lib/navStore";
 import { buildCoursePlan } from "@/lib/routeStore";
 import { ensureVisitTracking, getVisit } from "@/lib/visitStore";
+import { RouteLoading, useRoutePhotos } from "@/screens/map/RouteLoading";
 
 const MINUTES: Record<string, number> = { "30 min": 30, "60 min": 60, "90+ min": 90 };
 
@@ -38,6 +39,7 @@ export function RouteInput() {
   const { routeTime, setRouteTime, routeInterests, setRouteInterests, go } = useApp();
   const { plan: current } = useNav();
   const t = useT();
+  const photos = useRoutePhotos(); // 로딩 화면에 쓸 건물 사진을 이 화면이 열릴 때부터 미리 받아 둠
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const alive = useRef(true);
@@ -62,7 +64,7 @@ export function RouteInput() {
   }
 
   if (loading) {
-    return <div className="screen-pad route-loading" role="status"><span className="ask-dots"><i /><i /><i /></span><span>{t("route.input.planning")}</span></div>;
+    return <RouteLoading photos={photos} />;
   }
   return <div className="screen-pad"><ScreenHeader title={t("route.input.title")} /><p className="intro">{t("route.input.intro")}</p>
     {current && current.stops.length > 0 && <button className="current-route" onClick={() => go("T-15")}>
