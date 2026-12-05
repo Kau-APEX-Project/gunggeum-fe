@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
+import { useT, type MessageKey } from "@/i18n";
 import { USE_MOCK, fetchToursToday } from "@/lib/api";
 import { useLanguage } from "@/lib/language";
 import type { TourRow } from "@/lib/liveProtocol";
@@ -17,11 +18,12 @@ const SAMPLE = (live: boolean): TourRow[] => [
   { time: "15:00", title: "Palace Walk", guideName: "Guide Han", status: "upcoming", sessionCode: null },
   { time: "16:00", title: "Sunset Palace Tour", guideName: "Guide Park", status: "upcoming", sessionCode: null },
 ];
-const LABEL: Record<string, string> = { ended: "Ended", live: "Live now", upcoming: "Upcoming" };
+const LABEL: Record<string, MessageKey> = { ended: "live.lobby.ended", live: "live.lobby.liveNow", upcoming: "live.lobby.upcoming" };
 
 export function LiveLobby() {
   const { sessionLive, openTour, setOpenTour, go, jump } = useApp();
   const lang = useLanguage();
+  const t = useT();
   const [tours, setTours] = useState<TourRow[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [showCode, setShowCode] = useState(false);
@@ -45,28 +47,26 @@ export function LiveLobby() {
     setJoining(false);
     if (result === "ok") jump("T-31");
     else if (result === "ended") go("T-32");
-    else setJoinError(result === "not_found" ? "We couldn't find that session. Check the code and try again."
-      : result === "rate_limit" ? "Too many requests right now. Please try again in a moment."
-      : "We couldn't reach the server. Please try again.");
+    else setJoinError(t(result === "not_found" ? "live.err.notFoundCode" : result === "rate_limit" ? "live.err.rateLimit" : "live.err.server"));
   }
 
-  return <div className="screen-pad"><div className="live-hero"><Icon name="tour" size={38} /><h1>Live Tour</h1><p>Live Tour provides real-time interpretation for official Korean guided tours currently in progress.</p></div>
-    <h2 className="section-title">Today's guided tours</h2><div className="schedule">
-      {!USE_MOCK && tours === null && !loadFailed && <p className="lobby-note" role="status">Loading today's tours…</p>}
-      {loadFailed && <p className="lobby-note" role="alert">We couldn't load today's tours. You can still join with a session code below.</p>}
-      {tours !== null && tours.length === 0 && <p className="lobby-note">No guided tours are scheduled today.</p>}
+  return <div className="screen-pad"><div className="live-hero"><Icon name="tour" size={38} /><h1>{t("live.lobby.title")}</h1><p>{t("live.lobby.intro")}</p></div>
+    <h2 className="section-title">{t("live.lobby.today")}</h2><div className="schedule">
+      {!USE_MOCK && tours === null && !loadFailed && <p className="lobby-note" role="status">{t("live.lobby.loading")}</p>}
+      {loadFailed && <p className="lobby-note" role="alert">{t("live.lobby.loadFail")}</p>}
+      {tours !== null && tours.length === 0 && <p className="lobby-note">{t("live.lobby.none")}</p>}
       {rows.map((row, i) => <div className="schedule-row" key={`${row.time}-${i}`}>
-        <div className="schedule-main"><strong>{row.time}</strong><span><b>{row.title}</b><small>Korean tour{row.guideName ? ` · ${row.guideName}` : ""}</small></span><em className={row.status === "live" ? "live" : ""}>{LABEL[row.status]}</em></div>
-        {row.status === "live" && <button className="row-action primary" disabled={joining} onClick={() => (row.sessionCode ? join(row.sessionCode) : (startDemo(), jump("T-31")))}>Join live tour</button>}
-        {row.status === "upcoming" && <button className="row-action" onClick={() => setOpenTour(openTour === i ? null : i)}>View tour</button>}
-        {row.status === "ended" && <button className="row-action" disabled>Ended</button>}
-        {openTour === i && <p className="tour-detail">Starts at {row.time}{row.guideName ? ` · led by ${row.guideName}` : ""} in Korean. Live subtitles open when the guide starts the session — come back then and tap “Join live tour”.</p>}
+        <div className="schedule-main"><strong>{row.time}</strong><span><b>{row.title}</b><small>{t("live.lobby.koreanTour")}{row.guideName ? ` · ${row.guideName}` : ""}</small></span><em className={row.status === "live" ? "live" : ""}>{LABEL[row.status] ? t(LABEL[row.status]) : row.status}</em></div>
+        {row.status === "live" && <button className="row-action primary" disabled={joining} onClick={() => (row.sessionCode ? join(row.sessionCode) : (startDemo(), jump("T-31")))}>{t("live.lobby.join")}</button>}
+        {row.status === "upcoming" && <button className="row-action" onClick={() => setOpenTour(openTour === i ? null : i)}>{t("live.lobby.view")}</button>}
+        {row.status === "ended" && <button className="row-action" disabled>{t("live.lobby.ended")}</button>}
+        {openTour === i && <p className="tour-detail">{row.guideName ? t("live.lobby.detailGuide", { time: row.time, guide: row.guideName, button: t("live.lobby.join") }) : t("live.lobby.detail", { time: row.time, button: t("live.lobby.join") })}</p>}
       </div>)}
     </div>
-    <div className="lobby-actions"><Button onClick={() => setShowCode(!showCode)}><Icon name="camera" /> Scan session QR</Button>
-      {showCode && <div className="code-entry"><p>Scan the guide's QR code with your phone's camera app. It opens this page and joins automatically. Or enter the session code:</p>
-        <div className="code-row"><input value={code} maxLength={12} placeholder="GB-1042" aria-label="Session code" onChange={(e) => { setCode(e.target.value); setJoinError(""); }} /><button disabled={!code.trim() || joining} onClick={() => join(code)}>{joining ? "Joining…" : "Join"}</button></div>
+    <div className="lobby-actions"><Button onClick={() => setShowCode(!showCode)}><Icon name="camera" /> {t("live.lobby.scan")}</Button>
+      {showCode && <div className="code-entry"><p>{t("live.lobby.scanHelp")}</p>
+        <div className="code-row"><input value={code} maxLength={12} placeholder="GB-1042" aria-label={t("live.lobby.codeLabel")} onChange={(e) => { setCode(e.target.value); setJoinError(""); }} /><button disabled={!code.trim() || joining} onClick={() => join(code)}>{joining ? t("live.lobby.joining") : t("live.lobby.joinShort")}</button></div>
         {joinError && <p className="field-error" role="alert">{joinError}</p>}</div>}
-      <Button secondary onClick={() => { startDemo(); jump("T-31"); }}>Join demo session</Button><p className="availability-note">Live interpretation is available only during an active official guided tour.</p></div>
+      <Button secondary onClick={() => { startDemo(); jump("T-31"); }}>{t("live.lobby.demo")}</Button><p className="availability-note">{t("live.lobby.availability")}</p></div>
   </div>;
 }

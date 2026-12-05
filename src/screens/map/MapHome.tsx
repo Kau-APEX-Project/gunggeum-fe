@@ -3,7 +3,10 @@ import { Icon } from "@/components/ui/Icon";
 import { MapView } from "@/screens/map/MapView";
 import { useApp } from "@/context/AppContext";
 import { usePlaces } from "@/data/places";
+import { useT } from "@/i18n";
+import { placeName } from "@/i18n/labels";
 import { setGuideTrack } from "@/lib/audioStore";
+import { useLanguage } from "@/lib/language";
 import { useNav } from "@/lib/navStore";
 import { useOnline } from "@/lib/online";
 import { SHOW_PROTOTYPE } from "@/lib/prototype";
@@ -17,6 +20,8 @@ const SHOW_HANBOK = SHOW_PROTOTYPE;
 export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   const { screen, audio, setAudio, setAudioPlaying, hanbokHidden, setHanbokHidden, servicesOpen, setServicesOpen, go, goToPlace } = useApp();
   const { places } = usePlaces();
+  const t = useT();
+  const lang = useLanguage();
   const visit = useVisit();
   const online = useOnline();
   const offline = state === "offline" || (!state && !online); // 시안 화면 또는 실제로 인터넷이 끊김
@@ -25,21 +30,21 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   const weak = !state && visit.tracking === "on" && visit.weakGps; // 실제 위치 정확도가 계속 나쁠 때 (S-03)
   // 길 안내 중이면 안내 화면으로, 만들어 둔 코스가 있으면 그 코스로 돌아감 (다른 메뉴에 다녀와도 고른 코스가 사라지지 않게)
   const nav = useNav();
-  const routeFab: { to: ScreenId; label: string } = nav.status === "active" || nav.status === "loading" ? { to: "T-16", label: "Resume navigation" }
-    : nav.plan && nav.plan.stops.length > 0 ? { to: "T-15", label: "View my route" } : { to: "T-14", label: "Recommend a route" };
+  const routeFab: { to: ScreenId; label: string } = nav.status === "active" || nav.status === "loading" ? { to: "T-16", label: t("map.fab.resume") }
+    : nav.plan && nav.plan.stops.length > 0 ? { to: "T-15", label: t("map.fab.view") } : { to: "T-14", label: t("map.fab.recommend") };
   const arrived = visit.arrival ? representative(places, visit.arrival.poiId) : undefined; // 방금 도착한 장소의 대표 (없으면 시안 예시)
   const play = () => { setGuideTrack(arrived ?? null); setAudio(true); setAudioPlaying(true); if (arrived) goToPlace(arrived.id); else go("T-12"); clearArrival(); };
   return <div className="map-screen">
-    {offline && <div className="state-banner"><strong>You're offline.</strong> Live Tour and Ask need a connection.</div>}
-    {(state === "gps" || weak) && <div className="state-banner"><strong>Location is uncertain — choose a building from the list</strong> Auto-play is paused.<button onClick={() => go("T-11")}>Choose from list</button></div>}
+    {offline && <div className="state-banner"><strong>{t("map.offline.title")}</strong> {t("map.offline.body")}</div>}
+    {(state === "gps" || weak) && <div className="state-banner"><strong>{t("map.gps.title")}</strong> {t("map.gps.body")}<button onClick={() => go("T-11")}>{t("map.gps.choose")}</button></div>}
     {!state && !weak && !offline && <NoticeBanner />}
-    <div className="map-tools"><button onClick={() => go("T-11")}><Icon name="list" size={17} /> List</button>
+    <div className="map-tools"><button onClick={() => go("T-11")}><Icon name="list" size={17} /> {t("map.list")}</button>
       {SHOW_HANBOK && !state && <button onClick={() => setServicesOpen(!servicesOpen)} aria-expanded={servicesOpen}><Icon name="compass" size={17} /> Services</button>}
       {SHOW_HANBOK && !state && servicesOpen && <div className="services-menu"><button onClick={() => { setServicesOpen(false); go("T-60"); }}>Hanbok rental <Icon name="chevron" size={13} /></button></div>}</div>
     <MapView />
     {SHOW_HANBOK && !state && screen === "T-10" && !hanbokHidden && <div className="hanbok-card"><div><strong>Experience Gyeongbokgung in hanbok</strong><small>Find nearby hanbok rentals</small><button className="hide-this" onClick={() => setHanbokHidden(true)}>Hide this</button></div><button className="card-cta" onClick={() => go("T-60")}>Hanbok rental</button></div>}
     <button className="route-fab" onClick={() => go(routeFab.to)}><Icon name="route" size={18} /> {routeFab.label}</button>
     {SHOW_PROTOTYPE && state !== "gps" && <button className="simulate" onClick={() => go("T-13")}>Simulate arrival</button>}
-    {(state === "arrival" || screen === "T-13") && <div className="arrival-toast"><Icon name="location" /><span>You've arrived at <strong>{arrived?.en ?? "Geunjeongjeon"}</strong></span><button onClick={play}>Play guide <Icon name="play" size={14} /></button></div>}
+    {(state === "arrival" || screen === "T-13") && <div className="arrival-toast"><Icon name="location" /><span>{t.rich("map.arrived", { name: <strong>{arrived ? placeName(arrived, lang) : "Geunjeongjeon"}</strong> })}</span><button onClick={play}>{t("map.playGuide")} <Icon name="play" size={14} /></button></div>}
   </div>;
 }

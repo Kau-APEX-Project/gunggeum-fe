@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
+import { useT } from "@/i18n";
 import { useAudioTrack } from "@/lib/audioStore";
 import { lineAt, useLyrics, type LyricLine } from "@/lib/lyrics";
 import "@/styles/lyrics.css";
@@ -12,6 +13,7 @@ const clock = (sec: number) => {
 
 export function AudioPlayer() {
   const { audio, setAudio, audioPlaying, setAudioPlaying, screen } = useApp();
+  const t = useT();
   const ref = useRef<HTMLAudioElement>(null);
   const [time, setTime] = useState(0);          // 현재 재생 위치
   const [duration, setDuration] = useState(0);  // 전체 길이
@@ -74,7 +76,7 @@ export function AudioPlayer() {
     try {
       ms.metadata = new MediaMetadata({
         title: track.title,
-        artist: "Gyeongbokgung Palace",
+        artist: t("audio.mediaArtist"),
         album: "GungGeum",
         artwork: [
           { src: icon("apple-touch-icon.png"), sizes: "180x180", type: "image/png" }, // 아이폰 잠금 화면용
@@ -84,7 +86,7 @@ export function AudioPlayer() {
       });
     } catch { /* 지원하지 않는 기기에서는 무시 */ }
     return () => { try { ms.metadata = null; } catch { /* 무시 */ } };
-  }, [audio, track.title]);
+  }, [audio, track.title, t]);
 
   // 잠금 화면·알림창의 재생/일시정지/위치 이동 버튼이 앱과 같이 움직이게 함
   useEffect(() => {
@@ -132,10 +134,10 @@ export function AudioPlayer() {
   const percent = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
 
   return <>
-    {showing && usable && <section className="lyrics" role="dialog" aria-label={`${track.title} transcript`}>
+    {showing && usable && <section className="lyrics" role="dialog" aria-label={t("audio.transcript", { title: track.title })}>
       <div className="lyrics-head">
         <strong>{track.title}</strong>
-        <button ref={closeBtn} onClick={() => setOpen(false)} aria-label="Close transcript"><Icon name="close" size={20} /></button>
+        <button ref={closeBtn} onClick={() => setOpen(false)} aria-label={t("audio.closeTranscript")}><Icon name="close" size={20} /></button>
       </div>
       <div className="lyrics-scroll" ref={scroller} onWheel={pauseAutoScroll} onTouchMove={pauseAutoScroll}>
         <ul>
@@ -156,22 +158,22 @@ export function AudioPlayer() {
         onPause={() => setAudioPlaying(false)}
         onError={() => { setFailed(true); setAudioPlaying(false); }}
       />
-      <button className="audio-play" onClick={() => setAudioPlaying(!audioPlaying)} aria-label={audioPlaying ? "Pause" : "Play"}>
+      <button className="audio-play" onClick={() => setAudioPlaying(!audioPlaying)} aria-label={audioPlaying ? t("audio.pause") : t("audio.play")}>
         <Icon name={audioPlaying ? "pause" : "play"} size={15} />
       </button>
       <div className="audio-info">
         {usable
-          ? <button className="audio-open" onClick={openLyrics} aria-haspopup="dialog" aria-label={`${track.title}. Show transcript`}>
+          ? <button className="audio-open" onClick={openLyrics} aria-haspopup="dialog" aria-label={t("audio.showTranscript", { title: track.title })}>
               <strong>{track.title}</strong>
               {active >= 0 && <small>{usable[active].text}</small>}
             </button>
           : <strong>{track.title}</strong>}
-        {failed ? <small role="alert">Audio is not available for this building yet.</small> : <div style={{ padding: "3px 0", cursor: "pointer" }} onClick={seek}>
+        {failed ? <small role="alert">{t("audio.unavailable")}</small> : <div style={{ padding: "3px 0", cursor: "pointer" }} onClick={seek}>
           <div className="audio-track"><span style={{ width: `${percent}%` }} /></div>
         </div>}
       </div>
       <span className="audio-time" style={{ whiteSpace: "nowrap" }}>{clock(time)} / {clock(duration)}</span>
-      <button onClick={() => setAudio(false)} aria-label="Close player"><Icon name="close" size={16} /></button>
+      <button onClick={() => setAudio(false)} aria-label={t("audio.closePlayer")}><Icon name="close" size={16} /></button>
     </div>
   </>;
 }

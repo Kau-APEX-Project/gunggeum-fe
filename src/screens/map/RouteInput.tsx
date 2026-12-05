@@ -4,6 +4,7 @@ import { ScreenHeader } from "@/components/layout/ScreenHeader";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
+import { useT, type MessageKey, type TFunction } from "@/i18n";
 import { ApiError, type ApiErrorKind } from "@/lib/apiTypes";
 import { getLanguage } from "@/lib/language";
 import { setPlan, useNav } from "@/lib/navStore";
@@ -21,17 +22,22 @@ function buildRequest(time: string, interests: string[]): string {
   return `I have ${minutes} minutes.${likes}${lang}`;
 }
 
-function errorText(kind?: ApiErrorKind): string {
+// 화면에 보이는 이름만 번역하고, 서버에 보내는 값("30 min", "Architecture" …)은 영어 그대로 둠
+const TIME_LABEL: Record<string, MessageKey> = { "30 min": "route.time.30", "60 min": "route.time.60", "90+ min": "route.time.90" };
+const INTERESTS: [string, MessageKey][] = [["Architecture", "route.interest.architecture"], ["Royal life", "route.interest.royal"], ["Gardens", "route.interest.gardens"], ["History", "route.interest.history"]];
+
+function errorText(kind: ApiErrorKind | undefined, t: TFunction): string {
   switch (kind) {
-    case "rate_limit": return "Too many requests right now. Please try again in a moment.";
-    case "timeout": return "This is taking longer than expected. Please try again.";
-    default: return "We couldn't create a route. Please try again.";
+    case "rate_limit": return t("route.error.rateLimit");
+    case "timeout": return t("route.error.timeout");
+    default: return t("route.error.generic");
   }
 }
 
 export function RouteInput() {
   const { routeTime, setRouteTime, routeInterests, setRouteInterests, go } = useApp();
   const { plan: current } = useNav();
+  const t = useT();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const alive = useRef(true);
@@ -50,23 +56,23 @@ export function RouteInput() {
     } catch (e) {
       console.warn("[route] 코스를 만들지 못했습니다", e);
       if (!alive.current) return;
-      setError(errorText(e instanceof ApiError ? e.kind : "network"));
+      setError(errorText(e instanceof ApiError ? e.kind : "network", t));
       setLoading(false);
     }
   }
 
   if (loading) {
-    return <div className="screen-pad route-loading" role="status"><span className="ask-dots"><i /><i /><i /></span><span>Planning your route…</span></div>;
+    return <div className="screen-pad route-loading" role="status"><span className="ask-dots"><i /><i /><i /></span><span>{t("route.input.planning")}</span></div>;
   }
-  return <div className="screen-pad"><ScreenHeader title="Recommend a route" /><p className="intro">We'll create a route that fits your visit.</p>
+  return <div className="screen-pad"><ScreenHeader title={t("route.input.title")} /><p className="intro">{t("route.input.intro")}</p>
     {current && current.stops.length > 0 && <button className="current-route" onClick={() => go("T-15")}>
-      <span><strong>Your current route</strong><small>{current.stops.length} {current.stops.length === 1 ? "stop" : "stops"} · About {Math.round(current.minutes)} min</small></span>
+      <span><strong>{t("route.current.title")}</strong><small>{t("route.current.summary", { count: current.stops.length, min: Math.round(current.minutes) })}</small></span>
       <Icon name="chevron" size={18} />
     </button>}
-    <section className="form-section"><h2>How much time do you have?</h2><div className="chips">{["30 min", "60 min", "90+ min"].map((t) => <button key={t} className={routeTime === t ? "selected" : ""} onClick={() => setRouteTime(t)}>{t}</button>)}</div></section>
-    <section className="form-section"><h2>What interests you?</h2><p>Choose all that apply</p><div className="chips wrap">{["Architecture", "Royal life", "Gardens", "History"].map((t) => <button key={t} className={routeInterests.includes(t) ? "selected" : ""} onClick={() => setRouteInterests(routeInterests.includes(t) ? routeInterests.filter((x) => x !== t) : [...routeInterests, t])}>{t}</button>)}</div></section>
-    <div className="route-sketch"><Icon name="route" size={48} /><span>Your route will start from your current location.</span></div>
+    <section className="form-section"><h2>{t("route.time.question")}</h2><div className="chips">{Object.keys(TIME_LABEL).map((v) => <button key={v} className={routeTime === v ? "selected" : ""} onClick={() => setRouteTime(v)}>{t(TIME_LABEL[v])}</button>)}</div></section>
+    <section className="form-section"><h2>{t("route.interest.question")}</h2><p>{t("route.interest.hint")}</p><div className="chips wrap">{INTERESTS.map(([v, label]) => <button key={v} className={routeInterests.includes(v) ? "selected" : ""} onClick={() => setRouteInterests(routeInterests.includes(v) ? routeInterests.filter((x) => x !== v) : [...routeInterests, v])}>{t(label)}</button>)}</div></section>
+    <div className="route-sketch"><Icon name="route" size={48} /><span>{t("route.input.sketch")}</span></div>
     {error && <p className="form-notice" role="alert">{error}</p>}
-    <div className="bottom-buttons"><Button onClick={create}>{error ? "Try again" : "Create route"}</Button></div>
+    <div className="bottom-buttons"><Button onClick={create}>{error ? t("common.tryAgain") : t("route.input.create")}</Button></div>
   </div>;
 }
