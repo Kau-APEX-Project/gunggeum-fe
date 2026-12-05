@@ -14,18 +14,18 @@ export function GuideShare() {
   const session = real ?? { code: "GB-1042", joinUrl: `${window.location.origin}/live/GB-1042`, title: "Afternoon Palace Tour" };
   const copy = (text: string, msg: string) => { navigator.clipboard?.writeText(text).catch(() => {}); notify(msg); };
   return <div className="guide-screen share compact screen-pad"><GuideBrand />
-    <div className="share-step"><span>STEP 2 / 3</span><div className="steps"><i className="done" /><i className="on" /><i /></div></div>
-    <h1>Share session</h1><p>Tourists scan to join with live subtitles.</p>
+    <div className="share-step"><span>2 / 3단계</span><div className="steps"><i className="done" /><i className="on" /><i /></div></div>
+    <h1>세션 공유</h1><p>관광객이 QR을 스캔하면 실시간 자막과 함께 참여합니다.</p>
     <div className="share-card">
-      <div className="share-title"><strong>{session.title}</strong><span className="status-chip">READY</span></div>
-      <div className="share-qr"><QrImage value={session.joinUrl} size={196} label="Session QR" /></div>
-      <span className="share-label">SESSION CODE</span>
-      <div className="session-code" aria-label={`Session code ${session.code.split("").join(" ")}`}>{session.code}</div>
+      <div className="share-title"><strong>{session.title}</strong><span className="status-chip">준비 완료</span></div>
+      <div className="share-qr"><QrImage value={session.joinUrl} size={196} label="세션 QR" /></div>
+      <span className="share-label">세션 코드</span>
+      <div className="session-code" aria-label={`세션 코드 ${session.code.split("").join(" ")}`}>{session.code}</div>
       <div className="share-actions">
-        <button onClick={() => copy(session.code, "Session code copied")}>Copy code</button>
-        <button onClick={() => copy(session.joinUrl, "Join link copied")}>Copy link</button>
+        <button onClick={() => copy(session.code, "세션 코드를 복사했습니다")}>코드 복사</button>
+        <button onClick={() => copy(session.joinUrl, "참여 링크를 복사했습니다")}>링크 복사</button>
       </div>
     </div>
-    <div className="join-status" role="status"><span><i /> Waiting for tourists</span></div>
-    <div className="flow-buttons"><Button onClick={() => { startSession(); go("G-03"); }}><Icon name="mic" /> Start talking</Button><button className="text-button" onClick={() => go("G-01")}>Edit session details</button></div></div>;
+    <div className="join-status" role="status"><span><i /> 관광객을 기다리는 중</span></div>
+    <div className="flow-buttons"><Button onClick={() => { startSession(); go("G-03"); }}><Icon name="mic" /> 해설 시작</Button><button className="text-button" onClick={() => go("G-01")}>세션 정보 수정</button></div></div>;
 }

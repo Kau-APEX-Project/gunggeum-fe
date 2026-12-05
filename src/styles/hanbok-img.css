@@ -1,0 +1,5 @@
+/* 한복 화면의 사진 (public/hanbok/ 의 파일). .photo-box 의 크기 규칙(.hb-hero, .hb-thumb, .hero-photo)을 그대로 따름 */
+.hb-img { display: block; object-fit: cover; }
+
+/* 화면 위쪽의 "My booking" 버튼: 화면 헤더의 버튼은 32px 동그라미로 정해져 있어서 글자가 밖으로 나가므로 글자 길이에 맞춤 */
+.screen-header > button.pill-link { width: auto; height: auto; display: inline-block; white-space: nowrap; flex: none; }
