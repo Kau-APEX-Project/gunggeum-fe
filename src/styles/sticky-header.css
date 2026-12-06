@@ -1,0 +1,13 @@
+/* 화면 위쪽 제목줄(뒤로가기 화살표가 있는 줄)을 스크롤해도 위에 고정
+   .screen-pad 는 안쪽 여백이 20px 이라, 줄이 옆 여백까지 덮도록 음수 여백으로 넓힘 (눈에 보이는 위치는 전과 같음) */
+.screen-pad > .screen-header {
+  position: sticky; top: 0; z-index: 20;
+  margin: -20px -20px 14px; padding: 16px 20px 6px; min-height: 56px;
+  background: var(--color-bg);
+}
+/* 건물 안내(.detail-screen)는 index.css 에서 제목줄 여백을 따로 정해 두어, 같은 우선순위로 이기도록 div 를 앞에 붙임 */
+div.detail-screen > .screen-header {
+  position: sticky; top: 0; z-index: 20;
+  margin: 0 0 10px; padding: 16px 18px 6px;
+  background: var(--color-bg);
+}
