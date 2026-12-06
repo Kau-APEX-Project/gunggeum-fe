@@ -10,7 +10,6 @@ import { placeName } from "@/i18n/labels";
 import { assetUrl } from "@/lib/assets";
 import { fetchCard } from "@/lib/api";
 import { useLanguage } from "@/lib/language";
-import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import { useVisit } from "@/lib/visitStore";
 import { PassportBoard } from "./PassportBoard";
 
@@ -39,6 +38,7 @@ function usePassportPhotos(serials: Record<string, number>): Record<string, stri
   return photos;
 }
 
+// 공유 버튼은 개발·시연·배포 모두 항상 보이고, 누르면 "복사됨" 알림만 뜸 (실제 공유 기능은 없음)
 // 디지털 여권(도장판): GPS 방문 판정으로 스탬프를 받은 곳은 색과 도장이 생기고, 누르면 그 전각 안내로 이어짐
 export function Passport() {
   const { notify, goToPlace } = useApp();
@@ -57,5 +57,5 @@ export function Passport() {
   });
   return <div className="screen-pad"><ScreenHeader title={t("passport.title")} /><div className="passport-head"><div><strong>{done} <span>{t("passport.progress", { total: PASSPORT_PLACES.length })}</span></strong><p>{t("passport.keep")}</p></div><Icon name="stamp" size={42} /></div>
     <PassportBoard items={items} visitedLabel={t("passport.visited")} notVisitedLabel={t("passport.notVisited")} onPick={(id) => goToPlace(id)} />
-    {SHOW_PROTOTYPE && <Button secondary onClick={() => notify("Passport link copied (simulated).")}>Share passport</Button>}</div>;
+    <Button secondary onClick={() => notify("Passport link copied (simulated).")}>Share passport</Button></div>;
 }
