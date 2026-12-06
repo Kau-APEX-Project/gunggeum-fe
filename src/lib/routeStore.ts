@@ -122,7 +122,8 @@ export function amenityStop(data: RouteData, a: { id: string; pin: LngLat }, cat
 }
 
 // ---------- 코스 ----------
-export type CourseResponse = { answer: string; language: string; course: { minutes: number; stops: { id: string; stayMin: number }[] } };
+export type CourseInfo = { minutes: number; stops: { id: string; stayMin: number }[] };
+export type CourseResponse = { answer: string; language: string; course: CourseInfo };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 // 가짜 서버(mock)용 코스: 요청 문장의 시간(분)에 따라 곳 수를 달리함
@@ -159,16 +160,26 @@ export type CoursePlan = {
   meters: number;
 };
 
-/** 요청 문장 > 서버 코스 > 내 위치 기준으로 실제 길·시간을 다시 계산 */
-export async function buildCoursePlan(text: string, pos: LngLat | null): Promise<CoursePlan> {
-  const [data, res] = await Promise.all([loadRouteData(), fetchCourse(text)]);
+// 서버가 준 코스를 내 위치 기준으로 실제 길·시간을 다시 계산
+function planFromCourse(data: RouteData, text: string, answer: string, course: CourseInfo, pos: LngLat | null): CoursePlan {
   const { here, fromGate } = startPoint(data, pos);
-  const input = res.course.stops.map((s) => {
+  const input = course.stops.map((s) => {
     const st = data.stops.get(s.id);
     return { id: s.id, pin: st?.pin, approachNodes: st?.approachNodes, stayMin: s.stayMin }; // 모르는 id 는 pin 이 없어 "unknown" 으로 빠짐
   });
-  const fit = fitCourse(data.graph, here, input, res.course.minutes, data.gate.pin);
+  const fit = fitCourse(data.graph, here, input, course.minutes, data.gate.pin);
   const stops: PlannedStop[] = fit.stops.map((s) => ({ ...(data.stops.get(s.id) as RouteStop), stayMin: s.stayMin, walkMin: s.walkMin, coords: s.coords }));
   const dropped: DroppedStop[] = fit.dropped.map((d) => ({ id: d.id, name: data.stops.get(d.id)?.name.en ?? d.id, reason: d.reason }));
-  return { request: text, answer: res.answer, limitMin: res.course.minutes, start: here, fromGate, gate: data.gate, stops, dropped, minutes: fit.minutes, meters: fit.meters };
+  return { request: text, answer, limitMin: course.minutes, start: here, fromGate, gate: data.gate, stops, dropped, minutes: fit.minutes, meters: fit.meters };
+}
+
+/** 요청 문장 > 서버 코스 > 내 위치 기준으로 실제 길·시간을 다시 계산 */
+export async function buildCoursePlan(text: string, pos: LngLat | null): Promise<CoursePlan> {
+  const [data, res] = await Promise.all([loadRouteData(), fetchCourse(text)]);
+  return planFromCourse(data, text, res.answer, res.course, pos);
+}
+
+/** Ask 답변이 코스(action.type = "course")일 때: 서버가 이미 준 코스를 다시 부르지 않고 그대로 계산 */
+export async function buildCoursePlanFrom(text: string, answer: string, course: CourseInfo, pos: LngLat | null): Promise<CoursePlan> {
+  return planFromCourse(await loadRouteData(), text, answer, course, pos);
 }
