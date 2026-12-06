@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import "@/styles/connect.css";
+import "@/styles/chat-layout.css";
 import { ScreenHeader } from "@/components/layout/ScreenHeader";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
@@ -119,13 +120,13 @@ export function Chat({ mode = "answer" }: { mode?: ChatMode }) {
   const { screen, setNoun, chatQuestion, go } = useApp();
   const t = useT();
   const turns = useAskTurns();
-  const endRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef(screen);
   screenRef.current = screen;
 
   // 새 질문·답변이 생기면 맨 아래로
   const last = turns[turns.length - 1];
-  useEffect(() => { endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" }); }, [turns.length, last?.status]);
+  useEffect(() => { const el = bodyRef.current; el?.scrollTo?.({ top: el.scrollHeight, behavior: "smooth" }); }, [turns.length, last?.status]);
 
   const retry = (id: number) => retryTurn(id, (next) => { if (CHAT_SCREENS.includes(screenRef.current)) go(next, true); });
   const onCard = (id: string) => setNoun(`card:${id}`);
@@ -143,7 +144,7 @@ export function Chat({ mode = "answer" }: { mode?: ChatMode }) {
     </>;
   }
 
-  return <div className="chat-screen"><ScreenHeader title={t("ask.title")} /><div className="chat-body">
+  return <div className="chat-screen"><ScreenHeader title={t("ask.title")} /><div className="chat-body" ref={bodyRef}>
     {turns.length === 0
       ? <>
         <div className="user-bubble">{chatQuestion}</div>
@@ -157,6 +158,5 @@ export function Chat({ mode = "answer" }: { mode?: ChatMode }) {
         <div className="user-bubble">{turn.question}</div>
         <div className="bot-row"><span className="bot-icon">G</span><div className="bot-copy">{bot(turn)}</div></div>
       </Fragment>)}
-    <div ref={endRef} />
   </div><ChatInput /></div>;
 }
