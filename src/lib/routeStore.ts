@@ -1,5 +1,7 @@
 import { USE_MOCK, request } from "@/lib/api";
+import { ApiError } from "@/lib/apiTypes";
 import { assetUrl } from "@/lib/assets";
+import { getLanguage } from "@/lib/language";
 import { buildGraph, fitCourse, nearestAmenities, nearestNode, routeTo, type Graph, type RoutePath } from "@/visit/route.mjs";
 
 // 길 계산과 코스 만들기를 맡는 파일
@@ -142,8 +144,17 @@ async function mockCourse(text: string): Promise<CourseResponse> {
 }
 
 /** POST /api/course. 서버가 LLM 을 두 번 돌려서 10~20초 걸림 */
-export const fetchCourse = (text: string): Promise<CourseResponse> =>
-  USE_MOCK ? mockCourse(text) : request<CourseResponse>("POST", "/api/course", { body: { request: text }, timeoutMs: 65000 });
+export async function fetchCourse(text: string): Promise<CourseResponse> {
+  if (USE_MOCK) return mockCourse(text);
+  const language = getLanguage(); // 앱 언어를 서버에 알려 코스 설명이 그 언어로 오게 함
+  try {
+    return await request<CourseResponse>("POST", "/api/course", { body: { request: text, language }, timeoutMs: 65000 });
+  } catch (e) {
+    // 서버가 language 를 받지 않는 형식이라면 예전 방식(요청 문장만)으로 한 번 더 시도
+    if (e instanceof ApiError && (e.kind === "bad_request" || e.status === 422)) return request<CourseResponse>("POST", "/api/course", { body: { request: text }, timeoutMs: 65000 });
+    throw e;
+  }
+}
 
 export type PlannedStop = RouteStop & { stayMin: number; walkMin: number; coords: LngLat[] };
 export type DroppedStop = { id: string; name: string; reason: "time" | "path" | "unknown" };
