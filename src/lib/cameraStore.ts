@@ -100,8 +100,29 @@ function revokePhoto() {
   if (snap.photoUrl) URL.revokeObjectURL(snap.photoUrl);
 }
 
+// 사용자가 카메라를 직접 쓰기 시작했는지 (미리 받기 실패를 조용히 넘겨도 되는지 판단)
+let userStarted = false;
+
+/**
+ * 시작 화면에서 Continue 를 누르면 모델 내려받기와 실행 준비를 미리 시작함 (기다리지 않고 바로 다음 화면으로 넘어감)
+ * - 이미 준비 중이거나 끝났으면 아무것도 하지 않음 (인식기가 같은 준비 작업을 이어 쓰므로 내려받기·세션이 겹치지 않음)
+ * - 데이터 절약 모드이면 미리 받지 않음 (카메라를 열 때 받음)
+ * - 실패해도 오류 화면을 남기지 않고, 카메라를 열 때 다시 시도함
+ */
+export function prefetchCamera() {
+  if (snap.phase !== "idle" || userStarted) return;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  getFeature()
+    .then((f) => f.enter())
+    .catch(() => { /* 오류는 아래에서 정리 */ })
+    .then(() => {
+      if (!userStarted && snap.phase === "error") set({ phase: "idle", errorCode: null });
+    });
+}
+
 // 화면에서 쓰는 함수 목록
 export async function enterCamera() {
+  userStarted = true;
   set({ errorCode: null });
   try {
     const f = await getFeature();
@@ -120,6 +141,7 @@ export function leaveCamera() {
 
 /* 사진 한 장을 인식. 결과는 candidates 로 들어옴 */
 export async function submitPhoto(file: File) {
+  userStarted = true;
   revokePhoto();
   set({ photoUrl: URL.createObjectURL(file), busy: true, errorCode: null, candidates: [] });
   try {
