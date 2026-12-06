@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { hanbokShops } from "@/data/hanbok";
+import { hanbokShops, hbDateISO } from "@/data/hanbok";
 import { subtitles } from "@/data/subtitles";
 import { genSessionCode } from "@/lib/format";
 import { runAsk } from "@/lib/askStore";
@@ -46,7 +46,7 @@ function useAppState() {
   const [openBk, setOpenBk] = useState<string | null>(null);
   const [cancelAsk, setCancelAsk] = useState<string | null>(null);
   const [lookupMsg, setLookupMsg] = useState("");
-  const [bookings, setBookings] = useState<HbRecord[]>([{ code: "HB-4730", shop: "Gungmoon Hanbok", date: "Tue, Oct 6", time: "10:00", people: 2, pickup: "Tue, Oct 6 · 10:00", duration: "Full day", pickupPlace: "Shop near Gyeongbokgung Station, Exit 5", total: 61000, status: "upcoming" }]);
+  const [bookings, setBookings] = useState<HbRecord[]>(() => [{ code: "HB-4730", shopIdx: 1, date: hbDateISO(1), time: "10:00", people: 2, duration: "Full day", total: 61000, status: "upcoming" }]);
   const streamRef = useRef<HTMLDivElement>(null);
 
   // 지도 핀이나 목록에서 고른 건물의 id (건물 상세 화면이 이 id 로 정보를 찾음)

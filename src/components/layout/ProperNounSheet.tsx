@@ -39,17 +39,18 @@ export function ProperNounSheet() {
     const serial = c?.type === "building" ? Number(c.id.replace(/^b-/, "")) : NaN;
     const place = places.find((p) => p.serial === serial);
     const photoOk = !!c?.photo && failedPhoto !== c.photo;
+    const isTerm = !!c && c.type !== "building"; // 용어 카드는 사진을 보여 주지 않음 (전각 카드만 사진 사용)
     return <div className="sheet-backdrop" onClick={close}>
-      <section className="bottom-sheet card-sheet" onClick={(e) => e.stopPropagation()}>
+      <section className="bottom-sheet card-sheet" style={isTerm ? { minHeight: 0 } : undefined} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
         <button className="sheet-close" onClick={close} aria-label={t("common.close")}><Icon name="close" /></button>
         {card.status === "loading" && <p className="card-status" role="status">{t("common.loading")}</p>}
         {card.status === "error" && <><p className="card-status">{t("card.loadFail")}</p><button className="text-link" onClick={card.reload}>{t("common.tryAgain")}</button></>}
         {c && <>
-          {photoOk
+          {!isTerm && (photoOk
             ? <div className="sheet-photo"><img src={assetUrl(c.photo!)} alt={title} onError={() => setFailedPhoto(c.photo)} /></div>
-            : <Photo label={title} className="sheet-photo" />}
-          {photoOk && (c.photo_source || c.photo_license) && <p className="photo-caption">{t("photo.credit", { credit: [c.photo_source, c.photo_license].filter(Boolean).join(" · ") })}</p>}
+            : <Photo label={title} className="sheet-photo" />)}
+          {!isTerm && photoOk && (c.photo_source || c.photo_license) && <p className="photo-caption">{t("photo.credit", { credit: [c.photo_source, c.photo_license].filter(Boolean).join(" · ") })}</p>}
           <span className="tag">{c.type === "building" ? t("place.type.building") : termCategoryLabel(c.category, t)}</span>
           <h2>{title}</h2><p className="korean">{c.name}</p>
           <p>{shown}</p>

@@ -9,13 +9,11 @@ import { setGuideTrack } from "@/lib/audioStore";
 import { useLanguage } from "@/lib/language";
 import { useNav } from "@/lib/navStore";
 import { useOnline } from "@/lib/online";
+import { SHOW_HANBOK } from "@/lib/features";
 import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import { clearArrival, ensureVisitTracking, representative, useVisit } from "@/lib/visitStore";
 import { NoticeBanner } from "@/components/layout/NoticeBanner";
 import type { ScreenId } from "@/types";
-
-// 이런 저런 이유로 실서비스 화면에서는 진입 버튼을 숨김
-const SHOW_HANBOK = SHOW_PROTOTYPE;
 
 export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   const { screen, audio, setAudio, setAudioPlaying, hanbokHidden, setHanbokHidden, servicesOpen, setServicesOpen, go, goToPlace } = useApp();
@@ -39,10 +37,10 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
     {(state === "gps" || weak) && <div className="state-banner"><strong>{t("map.gps.title")}</strong> {t("map.gps.body")}<button onClick={() => go("T-11")}>{t("map.gps.choose")}</button></div>}
     {!state && !weak && !offline && <NoticeBanner />}
     <div className="map-tools"><button onClick={() => go("T-11")}><Icon name="list" size={17} /> {t("map.list")}</button>
-      {SHOW_HANBOK && !state && <button onClick={() => setServicesOpen(!servicesOpen)} aria-expanded={servicesOpen}><Icon name="compass" size={17} /> Services</button>}
-      {SHOW_HANBOK && !state && servicesOpen && <div className="services-menu"><button onClick={() => { setServicesOpen(false); go("T-60"); }}>Hanbok rental <Icon name="chevron" size={13} /></button></div>}</div>
+      {SHOW_HANBOK && !state && <button onClick={() => setServicesOpen(!servicesOpen)} aria-expanded={servicesOpen}><Icon name="compass" size={17} /> {t("hanbok.map.services")}</button>}
+      {SHOW_HANBOK && !state && servicesOpen && <div className="services-menu"><button onClick={() => { setServicesOpen(false); go("T-60"); }}>{t("hanbok.map.rental")} <Icon name="chevron" size={13} /></button></div>}</div>
     <MapView />
-    {SHOW_HANBOK && !state && screen === "T-10" && !hanbokHidden && <div className="hanbok-card"><div><strong>Experience Gyeongbokgung in hanbok</strong><small>Find nearby hanbok rentals</small><button className="hide-this" onClick={() => setHanbokHidden(true)}>Hide this</button></div><button className="card-cta" onClick={() => go("T-60")}>Hanbok rental</button></div>}
+    {SHOW_HANBOK && !state && screen === "T-10" && !hanbokHidden && <div className="hanbok-card"><div><strong>{t("hanbok.map.cardTitle")}</strong><small>{t("hanbok.map.cardSub")}</small><button className="hide-this" onClick={() => setHanbokHidden(true)}>{t("hanbok.map.hide")}</button></div><button className="card-cta" onClick={() => go("T-60")}>{t("hanbok.map.rental")}</button></div>}
     <button className="route-fab" onClick={() => go(routeFab.to)}><Icon name="route" size={18} /> {routeFab.label}</button>
     {SHOW_PROTOTYPE && state !== "gps" && <button className="simulate" onClick={() => go("T-13")}>Simulate arrival</button>}
     {(state === "arrival" || screen === "T-13") && <div className="arrival-toast"><Icon name="location" /><span>{t.rich("map.arrived", { name: <strong>{arrived ? placeName(arrived, lang) : "Geunjeongjeon"}</strong> })}</span><button onClick={play}>{t("map.playGuide")} <Icon name="play" size={14} /></button></div>}

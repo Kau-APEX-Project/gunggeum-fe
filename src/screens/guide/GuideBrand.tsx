@@ -1,4 +1,4 @@
 
 export function GuideBrand() {
-  return <div className="guide-brand">GungGeum <span>GUIDE MODE</span></div>;
+  return <div className="guide-brand">GungGeum <span>해설사 모드</span></div>;
 }

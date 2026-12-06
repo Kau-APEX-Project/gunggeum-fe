@@ -16,4 +16,5 @@ export type IconName =
 
 export type HbBooking = { date: number; time: string; duration: string; adults: number; children: number; option: string; acc: string[] };
 
-export type HbRecord = { code: string; shop: string; date: string; time: string; people: number; pickup: string; duration: string; pickupPlace: string; total: number; status: string };
+// 예약 기록: 화면에 보이는 글(가게 이름·날짜·픽업 안내)은 저장하지 않고 값(가게 번호, "2026-12-05" 같은 날짜)만 저장해서 언어가 바뀌어도 맞게 보임
+export type HbRecord = { code: string; shopIdx: number; date: string; time: string; people: number; duration: string; total: number; status: string };
