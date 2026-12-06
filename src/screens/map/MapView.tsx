@@ -5,6 +5,9 @@ import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useApp } from "@/context/AppContext";
 import { useT } from "@/i18n";
+import type { Lang } from "@/i18n/languages";
+import { placeName, shortName } from "@/i18n/labels";
+import { getLanguage, useLanguage } from "@/lib/language";
 import { assetUrl } from "@/lib/assets";
 import { isFeatured, usePlaces, type Place } from "@/data/places";
 import { useNav } from "@/lib/navStore";
@@ -28,6 +31,18 @@ function initMapLibre() {
   ready = true;
 }
 
+// 배경 지도의 이름표(palace-places-label): 서버 데이터에는 name(한국어)·name:en·name:th 가 같이 들어 있음
+// 앱 언어에 맞는 이름을 _label 로 넣어 두고 이름표가 그것을 읽게 함 (서버의 style.json 과 데이터 파일은 고치지 않음)
+const LABEL_LAYER = "palace-places-label";
+type LabelData = { sourceId: string; gj: any };
+function pickLabel(props: Record<string, unknown>, lang: Lang): string {
+  const v = (k: string) => (typeof props[k] === "string" && (props[k] as string).trim() ? (props[k] as string) : undefined);
+  return shortName((lang === "en" ? undefined : v(`name:${lang}`)) ?? v("name:en") ?? v("name") ?? "");
+}
+function withLabels(gj: any, lang: Lang) {
+  return { ...gj, features: (gj.features ?? []).map((f: any) => ({ ...f, properties: { ...f.properties, _label: pickLabel(f.properties ?? {}, lang) } })) };
+}
+
 async function loadStyle() {
   const base = new URL(assetUrl("servermap/"), window.location.href);
   const abs = (path: string) => new URL(path, base).href;
@@ -43,7 +58,23 @@ async function loadStyle() {
     }
   }
   style.layers = style.layers.filter((l: any) => !HIDDEN_LAYERS.has(l.id));
-  return { style, tilesUrl };
+  let labels: LabelData | null = null;
+  const labelLayer = style.layers.find((l: any) => l.id === LABEL_LAYER);
+  const labelUrl = labelLayer ? style.sources?.[labelLayer.source]?.data : undefined;
+  if (labelLayer && typeof labelUrl === "string") {
+    try {
+      const r = await fetch(labelUrl);
+      if (r.ok) {
+        const gj = await r.json();
+        labels = { sourceId: labelLayer.source, gj };
+        style.sources[labelLayer.source].data = withLabels(gj, getLanguage());
+        labelLayer.layout = { ...(labelLayer.layout ?? {}), "text-field": ["get", "_label"] };
+      }
+    } catch (err) {
+      console.warn("[map] 이름표 데이터를 못 가져와 서버 기본 이름표를 씁니다", err); // 실패해도 지도는 서버 기본 이름표로 계속 보임
+    }
+  }
+  return { style, tilesUrl, labels };
 }
 
 async function checkPmtiles(url: string): Promise<string | null> {
@@ -110,9 +141,10 @@ function makePinImage() {
 const rank = (p: Place) =>
   (p.group === p.ko ? 0 : 1) * 10000 + (p.category === "hall" ? 0 : p.category === "gate" ? 1 : 2) * 1000 + p.serial;
 
-const toFeature = (p: Place) => ({
+// 핀 이름표: 앱 언어의 이름에서 괄호 설명을 뗀 것 (그 언어 이름이 없으면 영어)
+const toFeature = (p: Place, lang: Lang) => ({
   type: "Feature" as const,
-  properties: { id: p.id, label: p.en, rank: rank(p) },
+  properties: { id: p.id, label: shortName(placeName(p, lang)), rank: rank(p) },
   geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
 });
 
@@ -242,6 +274,8 @@ export function MapView({ route = false, preview = false, selected = null, onPic
   const t = useT();
   const nav = useNav();
   const visit = useVisit();
+  const lang = useLanguage();
+  const labelsRef = useRef<LabelData | null>(null);
   const fitKey = useRef("");
   const pickRef = useRef(goToPlace);
   // 코스 미리보기에서는 번호 위에 겹친 건물 핀을 눌러도 건물 화면으로 넘어가지 않게 함
@@ -272,7 +306,8 @@ export function MapView({ route = false, preview = false, selected = null, onPic
     (async () => {
       try {
         initMapLibre();
-        const { style, tilesUrl } = await loadStyle();
+        const { style, tilesUrl, labels } = await loadStyle();
+        labelsRef.current = labels;
         if (cancelled || !box.current) return;
         if (import.meta.env.DEV && tilesUrl) checkPmtiles(tilesUrl).then((m) => m && !cancelled && addNote(m));
         map = new ml.Map({
@@ -323,9 +358,17 @@ export function MapView({ route = false, preview = false, selected = null, onPic
     }
     (map.getSource(SRC) as maplibre.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
-      features: shown.map(toFeature),
+      features: shown.map((p) => toFeature(p, lang)),
     } as any);
-  }, [status, places]);
+  }, [status, places, lang]);
+
+  // 언어를 바꾸면 배경 이름표도 그 언어로 다시 그림
+  useEffect(() => {
+    const map = mapRef.current;
+    const labels = labelsRef.current;
+    if (status !== "ready" || !map || !labels) return;
+    (map.getSource(labels.sourceId) as maplibre.GeoJSONSource | undefined)?.setData(withLabels(labels.gj, lang));
+  }, [status, lang]);
 
   // 경로 선·곳 번호·내 위치 데이터 넣기
   useEffect(() => {

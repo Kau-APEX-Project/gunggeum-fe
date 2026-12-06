@@ -10,6 +10,12 @@ export function placeName(p: { en: string } & { [k: string]: unknown }, lang: La
   return typeof own === "string" && own ? own : p.en;
 }
 
+/** 이름 뒤의 괄호 설명을 뗌: "Gwanghwamun (Main Gate)" → "Gwanghwamun" (괄호만 있는 이름이면 그대로) */
+export function shortName(name: string): string {
+  const cut = name.replace(/\s*[(（].*$/, "").trim();
+  return cut || name;
+}
+
 /** 서버 카드처럼 name / name_en / name_th, text / text_en / text_th 로 오는 값 고르기: 그 언어 → 영어 → 한국어 원문 */
 export function localized(obj: object, field: string, lang: Lang): string | undefined {
   const rec = obj as Record<string, unknown>;
