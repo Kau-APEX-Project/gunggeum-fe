@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "@/styles/card-credit.css";
 import { ScreenHeader } from "@/components/layout/ScreenHeader";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -40,7 +41,6 @@ export function BuildingDetail() {
     {photoOk
       ? <img className="hero-photo" style={{ objectFit: "cover", display: "block" }} src={assetUrl(c!.photo!)} alt={name} onError={() => setFailedPhoto(c!.photo)} />
       : <Photo label={name} className="hero-photo" />}
-    {photoOk && (c?.photo_source || c?.photo_license) && <p className="photo-caption" style={{ margin: "4px 20px 0" }}>{t("photo.credit", { credit: [c?.photo_source, c?.photo_license].filter(Boolean).join(" · ") })}</p>}
     <div className="detail-body">
     <span className="tag">{tag}</span><h1>{name}</h1><p className="korean">{korean}</p>
     <Button onClick={() => { setGuideTrack(shown ?? null); setAudio(true); setAudioPlaying(true); }}><Icon name="headphones" /> {t("detail.playAudio")}</Button>
@@ -49,5 +49,6 @@ export function BuildingDetail() {
     {card.status === "error" && <><p className="body-copy">{t("detail.loadFail")}</p><button className="text-link" onClick={card.reload}>{t("common.tryAgain")}</button></>}
     {c && <div className="body-copy"><AnswerText text={body} onCard={(id) => setNoun(`card:${id}`)} /></div>}
     <div className="detail-actions"><Button secondary onClick={() => { void navigateTo(shown?.id ?? "place:geunjeongjeon-hall"); go("T-16"); }}><Icon name="route" /> {t("detail.navigate")}</Button><Button secondary onClick={() => { ask(`Tell me more about ${askName}`); }}><Icon name="ask" /> {t("detail.askAbout")}</Button></div>
+    {photoOk && (c?.photo_source || c?.photo_license) && <p className="card-credit">{t("photo.credit", { credit: [c?.photo_source, c?.photo_license].filter(Boolean).join(" · ") })}</p>}
   </div></div>;
 }
