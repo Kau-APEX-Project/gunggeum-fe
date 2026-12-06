@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import "@/styles/sticky-header.css";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/context/AppContext";
 import { useT } from "@/i18n";
