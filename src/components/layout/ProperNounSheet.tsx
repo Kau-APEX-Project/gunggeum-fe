@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "@/styles/card-credit.css";
 import "@/styles/connect.css";
 import { Icon } from "@/components/ui/Icon";
 import { Photo } from "@/components/ui/Photo";
@@ -50,12 +51,12 @@ export function ProperNounSheet() {
           {!isTerm && (photoOk
             ? <div className="sheet-photo"><img src={assetUrl(c.photo!)} alt={title} onError={() => setFailedPhoto(c.photo)} /></div>
             : <Photo label={title} className="sheet-photo" />)}
-          {!isTerm && photoOk && (c.photo_source || c.photo_license) && <p className="photo-caption">{t("photo.credit", { credit: [c.photo_source, c.photo_license].filter(Boolean).join(" · ") })}</p>}
           <span className="tag">{c.type === "building" ? t("place.type.building") : termCategoryLabel(c.category, t)}</span>
           <h2>{title}</h2><p className="korean">{c.name}</p>
           <p>{shown}</p>
           {long && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? t("card.showLess") : t("card.readMore")}</button>}
           {c.type === "building" && <button className="text-link" onClick={() => { close(); if (place) goToPlace(place.id); else go("T-12"); }}>{t("detail.openGuide")} <Icon name="chevron" size={16} /></button>}
+          {!isTerm && photoOk && (c.photo_source || c.photo_license) && <p className="card-credit">{t("photo.credit", { credit: [c.photo_source, c.photo_license].filter(Boolean).join(" · ") })}</p>}
         </>}
       </section>
     </div>;

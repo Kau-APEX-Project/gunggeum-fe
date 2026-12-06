@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "@/styles/connect.css";
+import "@/styles/card-credit.css";
 import { ScreenHeader } from "@/components/layout/ScreenHeader";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -38,7 +39,6 @@ function StopCard({ stop, index, onClose }: { stop: PlannedStop; index: number; 
     {hasCard && (photoOk
       ? <div className="stop-photo"><img src={assetUrl(c!.photo!)} alt={name} onError={() => setFailedPhoto(c!.photo ?? null)} /></div>
       : <Photo label={name} className="stop-photo" />)}
-    {photoOk && (c?.photo_source || c?.photo_license) && <p className="photo-caption" style={{ margin: "4px 14px 0" }}>{t("photo.credit", { credit: [c?.photo_source, c?.photo_license].filter(Boolean).join(" · ") })}</p>}
     <div className="stop-card-body">
       <span className="tag">{stop.nature ? t("place.type.nature") : t("place.type.building")}</span>
       <h2>{index + 1}. {name}</h2>
@@ -49,6 +49,7 @@ function StopCard({ stop, index, onClose }: { stop: PlannedStop; index: number; 
       {c && <p className="stop-text">{shown}</p>}
       {c && long && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? t("card.showLess") : t("card.readMore")}</button>}
       {hasCard && <button className="text-link" onClick={() => goToPlace(stop.id)}>{t("detail.openGuide")} <Icon name="chevron" size={16} /></button>}
+      {photoOk && (c?.photo_source || c?.photo_license) && <p className="card-credit">{t("photo.credit", { credit: [c?.photo_source, c?.photo_license].filter(Boolean).join(" · ") })}</p>}
     </div>
   </section>;
 }

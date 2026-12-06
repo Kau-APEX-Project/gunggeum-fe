@@ -1,0 +1,2 @@
+/* 사진 출처: 카드 내용이 다 끝난 맨 아래에 작은 회색 글씨로 (웹사이트 하단의 안내 문구처럼) */
+.card-credit { margin: 28px 0 0; font-size: 10px; line-height: 1.5; color: var(--color-gray); overflow-wrap: anywhere; }
