@@ -9,8 +9,8 @@ import { placeName } from "@/i18n/labels";
 import { useT, type TFunction } from "@/i18n";
 import { retryTurn, useAskTurns, type AskTurn } from "@/lib/askStore";
 import { useLanguage } from "@/lib/language";
-import { navigateTo, navigateToStop } from "@/lib/navStore";
-import { amenitiesNear, amenityStop, legTo, loadRouteData, startPoint, type RouteStop } from "@/lib/routeStore";
+import { navigateTo, navigateToStop, setPlan } from "@/lib/navStore";
+import { amenitiesNear, amenityStop, buildCoursePlanFrom, legTo, loadRouteData, startPoint, type CourseInfo, type RouteStop } from "@/lib/routeStore";
 import { useVisit } from "@/lib/visitStore";
 import { AnswerText } from "@/screens/ask/AnswerText";
 import { ChatInput } from "@/screens/ask/ChatInput";
@@ -102,6 +102,34 @@ function AmenityCard({ category }: { category: "restroom" | "bench" | "water" })
   </div>;
 }
 
+// 코스 요청: 서버가 코스 정보를 같이 줌. 누르면 지도의 코스 화면(T-15)으로 이어짐
+function CourseCard({ question, answer, course }: { question: string; answer: string; course: CourseInfo }) {
+  const { go } = useApp();
+  const t = useT();
+  const pos = useVisit().position;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function open() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      setPlan(await buildCoursePlanFrom(question, answer, course, pos ? [pos.lng, pos.lat] : null));
+      go("T-15");
+    } catch (e) {
+      console.warn("[ask] 코스를 지도로 옮기지 못했습니다", e);
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+  return <div className="map-soon">
+    <Icon name="route" size={26} />
+    <strong>{t("ask.course.title")}</strong>
+    <small>{t("ask.course.summary", { count: course.stops.length, min: Math.round(course.minutes) })}</small>
+    {failed && <small role="alert">{t("ask.course.fail")}</small>}
+    <button className="ask-btn" disabled={busy} onClick={open}>{t("ask.course.open")}</button>
+  </div>;
+}
+
 // 서버가 준 action 에 맞는 카드 (action 이 없으면 시안 예시용 안내)
 function MapCard({ action, kind }: { action?: AskAction | null; kind: "route" | "amenity" }) {
   const { go } = useApp();
@@ -141,6 +169,7 @@ export function Chat({ mode = "answer" }: { mode?: ChatMode }) {
       <AnswerText text={turn.answer ?? ""} onCard={onCard} />
       {turn.kind === "noEvidence" && <div className="ask-actions"><button className="ask-btn" onClick={() => go("T-11")}>{t("ask.browse")}</button></div>}
       {(turn.kind === "route" || turn.kind === "amenity") && <MapCard action={turn.action} kind={turn.kind} />}
+      {turn.kind === "course" && turn.action?.type === "course" && turn.action.course?.stops?.length > 0 && <CourseCard question={turn.question} answer={turn.answer ?? ""} course={turn.action.course} />}
     </>;
   }
 

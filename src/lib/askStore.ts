@@ -7,7 +7,7 @@ import type { ScreenId } from "@/types";
 // 질의응답(T-40~T-44, S-06)의 대화를 보관하는 곳
 // 서버는 질문마다 독립이라(대화 기록 없음) 화면에서만 질문·답변을 차곡차곡 쌓아 보여줌
 
-export type AskKind = "answer" | "noEvidence" | "route" | "amenity";
+export type AskKind = "answer" | "noEvidence" | "route" | "amenity" | "course";
 
 export type AskTurn = {
   id: number;
@@ -45,17 +45,18 @@ const CARD_LINK = /\]\(card:[bt]-\d+\)/;
 
 /**
  * 서버 응답이 어떤 화면에 해당하는지 나눔
- * 길 묻기·편의시설은 서버가 action 으로 알려줌
+ * 길 묻기·편의시설·코스는 서버가 action 으로 알려줌
  * "근거 없음"은 서버가 따로 표시를 주지 않아 임시 규칙을 사용: 답변에 카드 링크가 하나도 없으면 근거 없음
  */
 export function classify(r: AskResponse): AskKind {
   if (r.action?.type === "route") return "route";
   if (r.action?.type === "amenity") return "amenity";
+  if (r.action?.type === "course") return "course";
   return CARD_LINK.test(r.answer) ? "answer" : "noEvidence";
 }
 
 export const screenFor = (kind: AskKind): ScreenId =>
-  kind === "route" ? "T-43" : kind === "amenity" ? "T-44" : kind === "noEvidence" ? "T-42" : "T-41";
+  kind === "route" ? "T-43" : kind === "amenity" ? "T-44" : kind === "noEvidence" ? "T-42" : "T-41"; // 코스 답변은 일반 답변과 같은 화면(T-41)에 카드가 붙음
 
 // ---------- 후속 질문 (임시 방법) ----------
 // 서버에 대화 기록이 없어서 이것저것 기억하지 못 함

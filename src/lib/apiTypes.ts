@@ -24,7 +24,9 @@ export class ApiError extends Error {
 
 export type AskAction =
   | { type: "route"; to: string }   // to = pois.json 의 id
-  | { type: "amenity"; category: "restroom" | "bench" | "water" };
+  | { type: "amenity"; category: "restroom" | "bench" | "water" }
+  // 코스 요청: 코스 정보가 응답에 같이 옴 (/api/course 의 course 와 같은 모양, stops 는 걷는 순서대로)
+  | { type: "course"; course: { minutes: number; start?: unknown; stops: { id: string; stayMin: number }[] } };
 
 export type AskResponse = { answer: string; language: "ko" | "en" | "th"; action: AskAction | null };
 
