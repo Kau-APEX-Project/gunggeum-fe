@@ -1,6 +1,8 @@
 /* 질문·답변 화면: 위쪽 제목줄과 아래쪽 입력창은 고정하고, 대화 부분만 스크롤됨 */
 .chat-screen { display: flex; flex-direction: column; overflow: hidden; }
 .chat-screen > .screen-header { flex: none; }
-.chat-screen > .chat-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; scrollbar-width: none; }
+/* connect.css 의 ".chat-screen .chat-body { padding-bottom: 72px }" 와 우선순위가 같으면 CSS 를 불러오는 순서에 따라 결과가 바뀜.
+   그래서 div 를 앞에 붙여 항상 이 규칙이 이기게 함 (입력창이 더 이상 겹치지 않아 아래 여백은 12px 이면 충분) */
+div.chat-screen > .chat-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; scrollbar-width: none; }
 .chat-screen > .chat-body::-webkit-scrollbar { display: none; }
 .chat-screen > .chat-input { position: static; flex: none; margin-top: 10px; }
