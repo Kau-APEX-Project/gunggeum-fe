@@ -13,6 +13,9 @@ import { useLanguage } from "@/lib/language";
 import { useVisit } from "@/lib/visitStore";
 import { PassportBoard } from "./PassportBoard";
 
+// 이름 뒤 괄호 설명을 뗌: "Hyangwonjeong (Pavilion)" → "Hyangwonjeong". 태국어 이름은 괄호 설명이 붙어 길어서 원 밑에 안 들어감
+const shortName = (name: string) => name.replace(/\s*[(（].*$/, "").trim() || name;
+
 const photoCache = new Map<string, string | null>(); // 카드 번호 → 사진 주소 (없으면 null)
 
 /** 도장판 원 안에 넣을 전각 카드 사진. 받는 대로 하나씩 채워지고, 못 받은 곳은 빈 원으로 둠 */
@@ -53,7 +56,7 @@ export function Passport() {
   // 이름은 건물 데이터에서 선택한 언어로 찾고, 아직 못 받았거나 없으면 여권 목록의 영어 이름
   const items = PASSPORT_PLACES.map((p) => {
     const place = places.find((x) => x.id === p.id);
-    return { id: p.id, name: place ? placeName(place, lang) : p.en, photo: photos[p.id], visited: visited.includes(p.id) };
+    return { id: p.id, name: place ? shortName(placeName(place, lang)) : p.en, photo: photos[p.id], visited: visited.includes(p.id) };
   });
   return <div className="screen-pad"><ScreenHeader title={t("passport.title")} /><div className="passport-head"><div><strong>{done} <span>{t("passport.progress", { total: PASSPORT_PLACES.length })}</span></strong><p>{t("passport.keep")}</p></div><Icon name="stamp" size={42} /></div>
     <PassportBoard items={items} visitedLabel={t("passport.visited")} notVisitedLabel={t("passport.notVisited")} onPick={(id) => goToPlace(id)} />
