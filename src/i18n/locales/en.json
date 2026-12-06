@@ -389,5 +389,12 @@
   "hanbok.my.found": "Found booking {code}.",
   "hanbok.my.notFound": "No booking found for this code on this device. Check the code in your confirmation.",
   "hanbok.my.another": "Book another hanbok",
-  "hanbok.qr.help": "Show this QR code at the rental shop."
+  "hanbok.qr.help": "Show this QR code at the rental shop.",
+  "card.category.건축 구조·부재": "Architectural structures & components",
+  "card.category.과학·문화재 행정": "Science & heritage administration",
+  "card.category.관청·제도·의례": "Government offices, institutions & rituals",
+  "card.category.궁궐 공간·기능": "Palace spaces & functions",
+  "card.category.문헌·사료": "Documents & historical records",
+  "card.category.역사 사건·시대": "Historical events & periods",
+  "card.category.왕실·신분·관직": "Royalty, social status & official posts"
 }
