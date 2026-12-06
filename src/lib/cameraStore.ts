@@ -111,7 +111,6 @@ let userStarted = false;
  */
 export function prefetchCamera() {
   if (snap.phase !== "idle" || userStarted) return;
-  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   getFeature()
     .then((f) => f.enter())
     .catch(() => { /* 오류는 아래에서 정리 */ })
