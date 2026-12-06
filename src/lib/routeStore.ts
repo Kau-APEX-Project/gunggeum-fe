@@ -1,6 +1,7 @@
 import { USE_MOCK, request } from "@/lib/api";
 import { ApiError } from "@/lib/apiTypes";
 import { assetUrl } from "@/lib/assets";
+import type { Lang } from "@/i18n/languages";
 import { getLanguage } from "@/lib/language";
 import { buildGraph, fitCourse, nearestAmenities, nearestNode, routeTo, type Graph, type RoutePath } from "@/visit/route.mjs";
 
@@ -161,6 +162,7 @@ export type DroppedStop = { id: string; name: string; reason: "time" | "path" | 
 export type CoursePlan = {
   request: string;
   answer: string;                       // 코스 소개 글 (card: 링크 포함)
+  lang?: Lang;                          // 소개 글을 만들 때의 앱 언어 (예전에 저장된 코스에는 없음 = 영어로 봄)
   limitMin: number;                     // 요청에서 읽은 제한 시간(분)
   start: LngLat;
   fromGate: boolean;                    // 내 위치를 몰라 광화문에서 출발한 것으로 계산함
@@ -181,7 +183,7 @@ function planFromCourse(data: RouteData, text: string, answer: string, course: C
   const fit = fitCourse(data.graph, here, input, course.minutes, data.gate.pin);
   const stops: PlannedStop[] = fit.stops.map((s) => ({ ...(data.stops.get(s.id) as RouteStop), stayMin: s.stayMin, walkMin: s.walkMin, coords: s.coords }));
   const dropped: DroppedStop[] = fit.dropped.map((d) => ({ id: d.id, name: data.stops.get(d.id)?.name.en ?? d.id, reason: d.reason }));
-  return { request: text, answer, limitMin: course.minutes, start: here, fromGate, gate: data.gate, stops, dropped, minutes: fit.minutes, meters: fit.meters };
+  return { request: text, answer, lang: getLanguage(), limitMin: course.minutes, start: here, fromGate, gate: data.gate, stops, dropped, minutes: fit.minutes, meters: fit.meters };
 }
 
 /** 요청 문장 > 서버 코스 > 내 위치 기준으로 실제 길·시간을 다시 계산 */
