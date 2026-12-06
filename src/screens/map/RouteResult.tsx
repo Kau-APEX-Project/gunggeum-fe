@@ -12,8 +12,9 @@ import { localized, placeName } from "@/i18n/labels";
 import { assetUrl } from "@/lib/assets";
 import { useCard } from "@/lib/cards";
 import { useLanguage } from "@/lib/language";
-import { startNavigation, useNav } from "@/lib/navStore";
-import type { PlannedStop } from "@/lib/routeStore";
+import { setPlan, startNavigation, useNav } from "@/lib/navStore";
+import { buildCoursePlan, type PlannedStop } from "@/lib/routeStore";
+import { getVisit } from "@/lib/visitStore";
 import { AnswerText } from "@/screens/ask/AnswerText";
 import { MapView } from "@/screens/map/MapView";
 
@@ -61,6 +62,8 @@ export function RouteResult() {
   const t = useT();
   const { plan } = useNav();
   const [sel, setSel] = useState<number | null>(null); // 지도·목록에서 고른 번호 (0부터)
+  const [refreshing, setRefreshing] = useState(false);   // 코스 소개 글을 지금 언어로 다시 받는 중
+  const [refreshFail, setRefreshFail] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { setSel(null); }, [plan]);          // 새 코스를 만들면 선택을 비움
 
@@ -73,6 +76,21 @@ export function RouteResult() {
   }
 
   const nameOf = (s: { name: { en: string; th: string } }) => placeName(s.name, lang);
+  // 코스는 기기에 저장되므로, 언어를 바꾸면 소개 글이 예전 언어로 남음. 같은 요청을 지금 언어로 다시 받아 바꿀 수 있게 함
+  const stale = (plan.lang ?? "en") !== lang;
+  async function refresh() {
+    if (!plan) return;
+    setRefreshing(true);
+    setRefreshFail(false);
+    try {
+      const v = getVisit().position;
+      setPlan(await buildCoursePlan(plan.request, v ? [v.lng, v.lat] : null));
+    } catch (e) {
+      console.warn("[route] 코스 소개 글을 다시 받지 못했습니다", e);
+      setRefreshFail(true);
+    }
+    setRefreshing(false);
+  }
   const reason = { time: t("route.reason.time"), path: t("route.reason.path"), unknown: t("route.reason.unknown") };
   const empty = plan.stops.length === 0;
   const picked = sel !== null ? plan.stops[sel] : undefined;
@@ -85,6 +103,11 @@ export function RouteResult() {
   return <div className="screen-pad"><ScreenHeader title={t("route.result.title")} />
     <div className="route-summary"><strong>{t("route.result.stops", { count: plan.stops.length })}</strong><span>{t("route.result.summary", { min: Math.round(plan.minutes), km: (plan.meters / 1000).toFixed(1) })}</span></div>
     {plan.fromGate && <p className="route-note">{t("route.result.fromGate")}</p>}
+    {stale && <div className="route-note">
+      <p style={{ margin: 0 }}>{t("route.result.staleLang")}</p>
+      <button className="text-link" disabled={refreshing} onClick={refresh}>{refreshing ? t("route.result.refreshing") : t("route.result.refresh")}</button>
+      {refreshFail && <p role="alert" style={{ margin: "6px 0 0" }}>{t("route.result.refreshFail")}</p>}
+    </div>}
     {!empty && <div ref={top} className="route-top">
       <div className="route-map"><MapView preview selected={sel} onPickStop={setSel} /></div>
       {picked ? <StopCard key={picked.id} stop={picked} index={sel as number} onClose={() => setSel(null)} />

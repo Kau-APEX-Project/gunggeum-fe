@@ -1,5 +1,8 @@
 import { USE_MOCK, request } from "@/lib/api";
+import { ApiError } from "@/lib/apiTypes";
 import { assetUrl } from "@/lib/assets";
+import type { Lang } from "@/i18n/languages";
+import { getLanguage } from "@/lib/language";
 import { buildGraph, fitCourse, nearestAmenities, nearestNode, routeTo, type Graph, type RoutePath } from "@/visit/route.mjs";
 
 // 길 계산과 코스 만들기를 맡는 파일
@@ -142,14 +145,24 @@ async function mockCourse(text: string): Promise<CourseResponse> {
 }
 
 /** POST /api/course. 서버가 LLM 을 두 번 돌려서 10~20초 걸림 */
-export const fetchCourse = (text: string): Promise<CourseResponse> =>
-  USE_MOCK ? mockCourse(text) : request<CourseResponse>("POST", "/api/course", { body: { request: text }, timeoutMs: 65000 });
+export async function fetchCourse(text: string): Promise<CourseResponse> {
+  if (USE_MOCK) return mockCourse(text);
+  const language = getLanguage(); // 앱 언어를 서버에 알려 코스 설명이 그 언어로 오게 함
+  try {
+    return await request<CourseResponse>("POST", "/api/course", { body: { request: text, language }, timeoutMs: 65000 });
+  } catch (e) {
+    // 서버가 language 를 받지 않는 형식이라면 예전 방식(요청 문장만)으로 한 번 더 시도
+    if (e instanceof ApiError && (e.kind === "bad_request" || e.status === 422)) return request<CourseResponse>("POST", "/api/course", { body: { request: text }, timeoutMs: 65000 });
+    throw e;
+  }
+}
 
 export type PlannedStop = RouteStop & { stayMin: number; walkMin: number; coords: LngLat[] };
 export type DroppedStop = { id: string; name: string; reason: "time" | "path" | "unknown" };
 export type CoursePlan = {
   request: string;
   answer: string;                       // 코스 소개 글 (card: 링크 포함)
+  lang?: Lang;                          // 소개 글을 만들 때의 앱 언어 (예전에 저장된 코스에는 없음 = 영어로 봄)
   limitMin: number;                     // 요청에서 읽은 제한 시간(분)
   start: LngLat;
   fromGate: boolean;                    // 내 위치를 몰라 광화문에서 출발한 것으로 계산함
@@ -170,7 +183,7 @@ function planFromCourse(data: RouteData, text: string, answer: string, course: C
   const fit = fitCourse(data.graph, here, input, course.minutes, data.gate.pin);
   const stops: PlannedStop[] = fit.stops.map((s) => ({ ...(data.stops.get(s.id) as RouteStop), stayMin: s.stayMin, walkMin: s.walkMin, coords: s.coords }));
   const dropped: DroppedStop[] = fit.dropped.map((d) => ({ id: d.id, name: data.stops.get(d.id)?.name.en ?? d.id, reason: d.reason }));
-  return { request: text, answer, limitMin: course.minutes, start: here, fromGate, gate: data.gate, stops, dropped, minutes: fit.minutes, meters: fit.meters };
+  return { request: text, answer, lang: getLanguage(), limitMin: course.minutes, start: here, fromGate, gate: data.gate, stops, dropped, minutes: fit.minutes, meters: fit.meters };
 }
 
 /** 요청 문장 > 서버 코스 > 내 위치 기준으로 실제 길·시간을 다시 계산 */
