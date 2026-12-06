@@ -100,6 +100,7 @@
   "route.result.new": "Create a new route",
   "route.result.change": "Change my request",
   "route.stop.aria": "Stop {n}: {name}",
+  "route.stop.noText": "Description coming soon.",
   "nav.finding": "Finding your route…",
   "nav.fromGate": "Starting from Gwanghwamun Gate",
   "nav.error.title": "We couldn't load the route",

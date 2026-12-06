@@ -45,6 +45,7 @@ function StopCard({ stop, index, onClose }: { stop: PlannedStop; index: number; 
       <p className="korean">{stop.name.ko} · {t("route.result.stay", { n: stop.stayMin })}</p>
       {hasCard && card.status === "loading" && <p className="card-status" role="status">{t("common.loading")}</p>}
       {hasCard && card.status === "error" && <><p className="card-status">{t("detail.loadFail")}</p><button className="text-link" onClick={card.reload}>{t("common.tryAgain")}</button></>}
+      {(!hasCard || (card.status === "ready" && !body)) && <p className="card-status">{t("route.stop.noText")}</p>}
       {c && <p className="stop-text">{shown}</p>}
       {c && long && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? t("card.showLess") : t("card.readMore")}</button>}
       {hasCard && <button className="text-link" onClick={() => goToPlace(stop.id)}>{t("detail.openGuide")} <Icon name="chevron" size={16} /></button>}

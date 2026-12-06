@@ -96,6 +96,7 @@
   "route.result.new": "สร้างเส้นทางใหม่",
   "route.result.change": "เปลี่ยนคำขอของฉัน",
   "route.stop.aria": "จุดที่ {n}: {name}",
+  "route.stop.noText": "กำลังจัดเตรียมคำอธิบาย",
   "nav.finding": "กำลังค้นหาเส้นทาง…",
   "nav.fromGate": "เริ่มต้นจากประตูกวางฮวามุน",
   "nav.error.title": "ไม่สามารถโหลดเส้นทางได้",
