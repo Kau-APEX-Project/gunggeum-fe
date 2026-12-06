@@ -59,7 +59,7 @@ function useAppState() {
   function go(next: ScreenId, keepIndex = false) {
     // 지도·목록(goToPlace)이 아닌 곳에서 건물 상세로 오면 선택을 비워서 샘플 화면을 보여 줌
     if (next === "T-12") setSelectedPlaceId(null);
-    setHistory((items) => [...items, screen]);
+    setHistory((items) => (next === screen ? items : [...items, screen]));
     setScreen(next);
     setOpenTour(null);
     if (!keepIndex) setIndexOpen(false);
