@@ -1,8 +1,24 @@
 class RecognitionError extends Error { constructor(code,message,cause){ super(message);this.code=code;this.cause=cause;} }
 export async function preprocess(blob) {
-  let bitmap;
-  try { bitmap=await createImageBitmap(blob,{imageOrientation:'from-image'}); }
-  catch(e) { throw new RecognitionError('IMAGE_DECODE_FAILED','사진을 읽을 수 없습니다.',e); }
+  let bitmap,objectUrl;
+  try {
+    try {
+      if(typeof globalThis.createImageBitmap!=='function')throw Error('createImageBitmap unavailable');
+      bitmap=await globalThis.createImageBitmap(blob,{imageOrientation:'from-image'});
+    } catch(bitmapError) {
+      objectUrl=URL.createObjectURL(blob);
+      bitmap=await new Promise((resolve,reject)=>{
+        const image=new Image();
+        const timeout=setTimeout(()=>{image.onload=image.onerror=null;image.src='';reject(Error('Image decode timed out'));},30000);
+        image.onload=()=>{clearTimeout(timeout);image.onload=image.onerror=null;resolve(image);};
+        image.onerror=()=>{clearTimeout(timeout);image.onload=image.onerror=null;reject(Error('Image element decode failed: '+String(bitmapError)));};
+        image.src=objectUrl;
+      });
+    }
+  } catch(e) {
+    if(objectUrl)URL.revokeObjectURL(objectUrl);
+    throw new RecognitionError('IMAGE_DECODE_FAILED','사진을 읽을 수 없습니다.',e);
+  }
   try {
     const canvas=document.createElement('canvas');canvas.width=canvas.height=320;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -14,6 +30,6 @@ export async function preprocess(blob) {
     const rgba=ctx.getImageData(0,0,320,320).data,x=new Float32Array(3*320*320),mean=[.485,.456,.406],std=[.229,.224,.225];
     for(let i=0;i<320*320;i++)for(let c=0;c<3;c++) x[c*320*320+i]=(rgba[i*4+c]/255-mean[c])/std[c];
     return x;
-  } finally { bitmap.close(); }
+  } finally { bitmap.close?.();if(objectUrl)URL.revokeObjectURL(objectUrl); }
 }
 

@@ -21,3 +21,4 @@ Thumbs.db
 /public/camera/
 /public/audio/*.mp3
 public/audio/*.mp4
+/public/camera-accuracy/

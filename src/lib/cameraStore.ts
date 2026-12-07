@@ -124,6 +124,7 @@ export async function enterCamera() {
   userStarted = true;
   set({ errorCode: null });
   try {
+    if (new URLSearchParams(location.search).get("cameraCompare") === "1") return;
     const f = await getFeature();
     await f.enter();
   } catch {
@@ -188,4 +189,17 @@ export function cameraErrorText(code: string): string {
         ? "The recognizer couldn't be set up. Check your connection and try again."
         : "Something went wrong. Please try again.";
   }
+}
+
+export async function releaseCameraForComparison() {
+  const previous = featurePromise;
+  featurePromise = null;
+  if (previous) await (await previous).destroy();
+}
+export function showComparisonPhoto(file: File) {
+  revokePhoto();
+  set({ photoUrl: URL.createObjectURL(file), candidates: [], busy: true, errorCode: null });
+}
+export function showComparisonCandidates(candidates: CameraCandidate[]) {
+  set({ candidates, busy: false, errorCode: null, phase: "ready" });
 }
