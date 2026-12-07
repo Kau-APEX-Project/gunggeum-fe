@@ -28,7 +28,7 @@ function Decor() {
   return <g aria-hidden="true">
     <path d="M0 34 L34 14 L66 26 L112 6 L160 22 L214 4 L262 20 L306 8 L340 18 V0 H0Z" fill="#e1ebe4" />
     <Cloud x={46} y={42} k={1} />
-    <Pine x={34} y={322} k={1.2} /><Rock x={46} y={372} k={1} /><Pine x={312} y={286} k={1.1} /><Pine x={318} y={248} k={0.9} /><Maple x={322} y={128} k={0.9} />
+    <Pine x={34} y={322} k={1.2} /><Rock x={46} y={372} k={1} /><Pine x={312} y={286} k={1.1} /><Pine x={318} y={248} k={0.9} /><Maple x={326} y={150} k={0.8} />
     <ellipse cx="294" cy="362" rx="34" ry="15" fill="#cfe4ec" /><circle cx="286" cy="360" r="3.5" fill="#f0b5c0" /><circle cx="302" cy="365" r="3" fill="#f0b5c0" />
   </g>;
 }
