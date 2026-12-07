@@ -1,3 +1,4 @@
+import { CameraComparePanel } from "@/components/dev/CameraComparePanel";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { ScreenRouter } from "@/ScreenRouter";
 import { TopBar } from "@/components/layout/TopBar";
@@ -19,6 +20,7 @@ function Shell() {
       <main className={`phone-content ${!showChrome ? "full" : audio ? "with-audio" : ""}`}><ScreenRouter /></main>
       {showChrome && <><AudioPlayer /><Tabs /></>}
       <ProperNounSheet />
+      <CameraComparePanel />
       <AppEffects />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

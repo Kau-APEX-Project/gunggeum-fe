@@ -106,7 +106,6 @@ let userStarted = false;
 /**
  * 시작 화면에서 Continue 를 누르면 모델 내려받기와 실행 준비를 미리 시작함 (기다리지 않고 바로 다음 화면으로 넘어감)
  * - 이미 준비 중이거나 끝났으면 아무것도 하지 않음 (인식기가 같은 준비 작업을 이어 쓰므로 내려받기·세션이 겹치지 않음)
- * - 데이터 절약 모드이면 미리 받지 않음 (카메라를 열 때 받음)
  * - 실패해도 오류 화면을 남기지 않고, 카메라를 열 때 다시 시도함
  */
 export function prefetchCamera() {
@@ -124,6 +123,7 @@ export async function enterCamera() {
   userStarted = true;
   set({ errorCode: null });
   try {
+    if (new URLSearchParams(location.search).get("cameraCompare") === "1") return;
     const f = await getFeature();
     await f.enter();
   } catch {
@@ -188,4 +188,17 @@ export function cameraErrorText(code: string): string {
         ? "The recognizer couldn't be set up. Check your connection and try again."
         : "Something went wrong. Please try again.";
   }
+}
+
+export async function releaseCameraForComparison() {
+  const previous = featurePromise;
+  featurePromise = null;
+  if (previous) await (await previous).destroy();
+}
+export function showComparisonPhoto(file: File) {
+  revokePhoto();
+  set({ photoUrl: URL.createObjectURL(file), candidates: [], busy: true, errorCode: null });
+}
+export function showComparisonCandidates(candidates: CameraCandidate[]) {
+  set({ candidates, busy: false, errorCode: null, phase: "ready" });
 }

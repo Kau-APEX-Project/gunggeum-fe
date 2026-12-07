@@ -1,4 +1,4 @@
-// Browser integration draft. Inject the team's onnxruntime-web instance.
+
 export class RecognitionError extends Error {
   constructor(code, message, cause) { super(message, {cause}); this.name='RecognitionError'; this.code=code; }
 }
@@ -15,5 +15,5 @@ export function formatResult(logits, mapping) {
   const indices=Array.from(logits,(_,i)=>i).sort((a,b)=>logits[b]-logits[a] || a-b).slice(0,3);
   return {schema_version:'0.1',model_version:mapping.model_version,mapping_version:mapping.mapping_version,status:'ok',
     candidates:indices.map((i,r)=>({rank:r+1,class_index:i,name_ko:mapping.classes[i].name_ko,
-      score:exp[i]/sum,card_id:mapping.classes[i].card_id,mapping_status:mapping.classes[i].mapping_status}))};
+      score:exp[i]/sum,card_id:mapping.classes[i].card_id,mapping_status:mapping.classes[i].mapping_status,poi_id:mapping.classes[i].poi_id,building_serial:mapping.classes[i].building_serial}))};
 }

@@ -6,7 +6,7 @@ import { runAsk } from "@/lib/askStore";
 import type { HbBooking, HbRecord, ScreenId } from "@/types";
 
 function useAppState() {
-  const [screen, setScreen] = useState<ScreenId>("T-00");
+  const [screen, setScreen] = useState<ScreenId>(() => new URLSearchParams(location.search).get("cameraCompare") === "1" ? "T-20" : "T-00");
   const [history, setHistory] = useState<ScreenId[]>([]);
   const [indexOpen, setIndexOpen] = useState(false);
   const [noun, setNoun] = useState<string | null>(null);

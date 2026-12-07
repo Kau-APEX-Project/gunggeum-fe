@@ -24,7 +24,7 @@ react(),
       // manifest 색상은 CSS 변수를 못 쓰므로 직접 적음(임시 색).
       VitePWA({
         registerType: 'autoUpdate',
-        workbox: { globIgnores: ['**/camera/**', '**/*.woff2'], runtimeCaching: [{ urlPattern: /\.woff2$/, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 60, maxAgeSeconds: 31536000 } } }] },
+        workbox: { globIgnores: ['**/camera/**', '**/camera-accuracy/**', '**/*.woff2'], navigateFallbackDenylist: [/^\/camera-accuracy(?:\/|$)/], runtimeCaching: [{ urlPattern: /\.woff2$/, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 60, maxAgeSeconds: 31536000 } } }] },
         includeAssets: ['apple-touch-icon.png'],
         manifest: {
           name: 'GungGeum',
