@@ -8,7 +8,7 @@ export const MODELS = {
   "weightint8": {
     "modelVersion": "exp_field_002_weightint8",
     "sha256": "8257972fe0edb4a5aeb4b1bfdadd1578e5f4bc03cd981f73929e129ac0fa072c",
-    "model": "weightint8.onnx",
-    "mapping": "weightint8_mapping.json"
+    "model": "exp_field_002_weightint8/model.onnx",
+    "mapping": "exp_field_002_weightint8/class_mapping.json"
   }
 };
