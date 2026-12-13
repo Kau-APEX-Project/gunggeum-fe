@@ -352,7 +352,7 @@ export function MapView({ route = false, preview = false, selected = null, onPic
     ensurePlaceLayers(map, (id) => pickRef.current(id));
     const shown = places.filter(isFeatured);
     // 지도를 끌다 궁 밖으로 멀리 나가 길을 잃지 않도록, 전각이 있는 범위에서 조금만 더 벗어나게 함
-    if (shown.length > 0) {
+    if (shown.length > 0 && !previewRef.current) {
       const lngs = shown.map((p) => p.lng), lats = shown.map((p) => p.lat);
       map.setMaxBounds([[Math.min(...lngs) - PAN_MARGIN_LNG, Math.min(...lats) - PAN_MARGIN_LAT], [Math.max(...lngs) + PAN_MARGIN_LNG, Math.max(...lats) + PAN_MARGIN_LAT]]);
     }
