@@ -127,25 +127,22 @@ export function createJudge(zones, pois, opts = {}, saved = {}) {
     return ev
   }
 
-  // 마지막 유효 위치에서 가장 가까운 장소의 id. 존 경계까지의 거리가 maxM(m) 이하일 때만 돌려줌 (기본 30m: "지금 이 전각 안")
-  // where(Infinity) 는 얼마나 멀든 가장 가까운 장소 (코스 출발점 근처 장소를 서버에 알릴 때). 위치를 아직 모르면 null
-  // 거리가 같으면 핀(대표 좌표)이 더 가까운 쪽 (근정전 마당처럼 존을 같이 쓰는 장소들)
-  function where(maxM = 30) {
-    if (!last) return null
-    let best = null, bestD = Infinity, bestPin = Infinity
-    for (const { poi } of st.values()) {
-      const d = Math.min(...poi.zoneIds.map((z) => distToPolygon(last.p, zoneById.get(z))))
-      const pin = poi.pin ? distM(last.p, poi.pin) : Infinity
-      if (d < bestD || (d === bestD && pin < bestPin)) { best = poi.id; bestD = d; bestPin = pin }
-    }
-    return best !== null && bestD <= maxM ? best : null
-  }
-
   return {
     update,
-    where,
     saved: () => ({ visited: [...visited], lastAudio: { ...lastAudio } }),
     // 화면 표시용 현재 상태
     peek: () => [...st.values()].map(({ poi, state, dwell, stampDwell }) => ({ id: poi.id, state, dwell, stampDwell, visited: visited.has(poi.id) })),
+    // 질문 "여기 뭐야?"용 지금 있는 곳 (POST /api/ask 의 here): 마지막 유효 샘플에서 존이 near m 안인 POI 중
+    // 존이 가장 가까운 곳, 같으면 핀이 가까운 곳. 없으면 null
+    where: (near = 30) => {
+      if (!last) return null
+      let best = null
+      for (const { poi } of st.values()) {
+        const d = Math.min(...poi.zoneIds.map((z) => distToPolygon(last.p, zoneById.get(z))))
+        const pd = poi.pin ? distM(last.p, poi.pin) : Infinity
+        if (d <= near && (!best || d < best.d || (d === best.d && pd < best.pd))) best = { id: poi.id, d, pd }
+      }
+      return best?.id ?? null
+    },
   }
 }
