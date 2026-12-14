@@ -2,10 +2,11 @@ import { useSyncExternalStore } from "react";
 import { askQuestion } from "@/lib/api";
 import { ApiError, type ApiErrorKind, type AskAction, type AskResponse } from "@/lib/apiTypes";
 import { getLanguage } from "@/lib/language";
+import { whereNow } from "@/lib/visitStore";
 import type { ScreenId } from "@/types";
 
 // 질의응답(T-40~T-44, S-06)의 대화를 보관하는 곳
-// 서버는 질문마다 독립이라(대화 기록 없음) 화면에서만 질문·답변을 차곡차곡 쌓아 보여줌
+// 화면에서는 질문·답변을 차곡차곡 쌓아 보여주고, 서버에는 이전 대화 최근 3턴(history)을 함께 보냄
 
 export type AskKind = "answer" | "noEvidence" | "route" | "amenity" | "course";
 
@@ -58,10 +59,10 @@ export function classify(r: AskResponse): AskKind {
 export const screenFor = (kind: AskKind): ScreenId =>
   kind === "route" ? "T-43" : kind === "amenity" ? "T-44" : kind === "noEvidence" ? "T-42" : "T-41"; // 코스 답변은 일반 답변과 같은 화면(T-41)에 카드가 붙음
 
-// ---------- 후속 질문 (임시 방법) ----------
-// 서버에 대화 기록이 없어서 이것저것 기억하지 못 함
-// 서버가 history 를 받게 되면 false 로 바꾸고 history 를 보내는 방식으로 교체(우선 false로 해둠)
+// ---------- 후속 질문 (예전 임시 방법) ----------
+// 서버가 history 를 받게 되어 이제는 history 로 보냄. 질문 문장에 이전 질문을 덧붙이는 이 방법은 쓰지 않음(false)
 export const FOLLOW_UP_CONTEXT = false;
+const HISTORY_TURNS = 3; // 서버로 보내는 이전 대화 턴 수
 
 const FOLLOW_EN = /^(and|also|then|so|what about|how about|what else|why|how come|tell me more|more|is it|was it|does it|did it|can it|is that|was that)\b/i;
 const PRONOUN_EN = /\b(it|its|it's|that|they|them|their|he|she|his|her|those|these)\b/i;
@@ -91,7 +92,10 @@ function request(id: number, gen: number, onResult: (screen: ScreenId) => void) 
   const turn = turns.find((t) => t.id === id);
   if (!turn) return;
   if (import.meta.env.DEV && turn.sent !== turn.question) console.info("[ask] 후속 질문으로 보냄:", turn.sent);
-  askQuestion(turn.sent, getLanguage())
+  // 이 질문 앞에서 끝난 대화 최근 3턴 (재시도해도 그 질문 앞의 대화만)
+  const before = turns.slice(0, turns.findIndex((t) => t.id === id)).filter((t) => t.status === "done" && t.answer);
+  const history = before.slice(-HISTORY_TURNS).map((t) => ({ question: t.question, answer: t.answer as string }));
+  askQuestion(turn.sent, getLanguage(), { nearest: whereNow(), here: whereNow(30), history })
     .then((r) => {
       if (gen !== chatGen) return;
       const kind = classify(r);

@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/apiTypes";
 import { assetUrl } from "@/lib/assets";
 import type { Lang } from "@/i18n/languages";
 import { getLanguage } from "@/lib/language";
+import { whereNow } from "@/lib/visitStore";
 import { buildGraph, fitCourse, nearestAmenities, nearestNode, routeTo, type Graph, type RoutePath } from "@/visit/route.mjs";
 
 // 길 계산과 코스 만들기를 맡는 파일
@@ -148,8 +149,9 @@ async function mockCourse(text: string): Promise<CourseResponse> {
 export async function fetchCourse(text: string): Promise<CourseResponse> {
   if (USE_MOCK) return mockCourse(text);
   const language = getLanguage(); // 앱 언어를 서버에 알려 코스 설명이 그 언어로 오게 함
+  const nearest = whereNow(); // 지금 가장 가까운 장소 id. 서버가 그 근처에서 출발하는 코스를 만듦 (위치를 모르면 보내지 않음)
   try {
-    return await request<CourseResponse>("POST", "/api/course", { body: { request: text, language }, timeoutMs: 65000 });
+    return await request<CourseResponse>("POST", "/api/course", { body: nearest ? { request: text, language, nearest } : { request: text, language }, timeoutMs: 65000 });
   } catch (e) {
     // 서버가 language 를 받지 않는 형식이라면 예전 방식(요청 문장만)으로 한 번 더 시도
     if (e instanceof ApiError && (e.kind === "bad_request" || e.status === 422)) return request<CourseResponse>("POST", "/api/course", { body: { request: text }, timeoutMs: 65000 });

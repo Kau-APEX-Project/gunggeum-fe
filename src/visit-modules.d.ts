@@ -6,6 +6,8 @@ declare module "@/visit/judge.mjs" {
   export type JudgeSaved = { visited?: string[]; lastAudio?: Record<string, number> };
   export type Judge = {
     update(fix: JudgeFix): JudgeEvent[];
+    /** 마지막 위치에서 가장 가까운 장소 id (존 경계 maxM 이내일 때만, 기본 30m). 위치를 모르면 null */
+    where(maxM?: number): string | null;
     saved(): { visited: string[]; lastAudio: Record<string, number> };
   };
   export const DEFAULTS: Record<string, number>;

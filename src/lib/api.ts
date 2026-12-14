@@ -65,8 +65,19 @@ export async function request<T>(method: "GET" | "POST", path: string, opts: { b
 }
 
 /** 질문하기. 서버가 의도(일반 질문·길 묻기·편의시설)를 나눠서 답한다 */
-export const askQuestion = (question: string, language: Lang): Promise<AskResponse> =>
-  USE_MOCK ? mock.ask(question, language) : request<AskResponse>("POST", "/api/ask", { body: { question, language } });
+export type AskContext = {
+  nearest?: string;                                   // 지금 위치에서 가장 가까운 장소 id (pois.json 의 id)
+  here?: string;                                      // 지금 전각 30m 안에 있을 때 그 장소 id
+  history?: { question: string; answer: string }[];   // 이전 대화 최근 3턴
+};
+export const askQuestion = (question: string, language: Lang, ctx: AskContext = {}): Promise<AskResponse> => {
+  if (USE_MOCK) return mock.ask(question, language);
+  const body: Record<string, unknown> = { question, language };
+  if (ctx.nearest) body.nearest = ctx.nearest;
+  if (ctx.here) body.here = ctx.here;
+  if (ctx.history && ctx.history.length > 0) body.history = ctx.history;
+  return request<AskResponse>("POST", "/api/ask", { body });
+};
 
 /** 고유명사 카드 (b-160 전각, t-24 용어) */
 export const fetchCard = (id: string): Promise<CardResponse> =>

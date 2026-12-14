@@ -2,6 +2,7 @@
 .camera-screen.cam-live:after { content: none; }
 
 .cam-photo { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+.cam-video { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; background: var(--color-ink); }
 .cam-dim { position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--color-ink) 45%, transparent); }
 .cam-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 

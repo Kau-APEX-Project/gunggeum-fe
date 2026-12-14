@@ -30,7 +30,7 @@ export function HanbokPayment() {
     <div className="hb-breakdown summary"><h3>{t("hanbok.pay.summary")}</h3>
       <div><span>{t("hanbok.pay.shop")}</span><b>{s.name}</b></div><div><span>{t("hanbok.pay.datetime")}</span><b>{formatHbDate(hbDateISO(bk.date), lang)} · {bk.time}</b></div><div><span>{t("hanbok.pay.duration")}</span><b>{named(DURATION_KEY, bk.duration, t)}</b></div>
       <div><span>{t("hanbok.pay.items")}</span><b>{items}</b></div>
-      <div><span>{t("hanbok.pay.subtotal")}</span><b>{won(q.sub)}</b></div><div><span>{t("hanbok.fee")}</span><b>{won(q.fee)}</b></div><div className="total"><span>{t("hanbok.total")}</span><strong>{won(q.total)}</strong></div></div>
+      <div><span>{t("hanbok.pay.subtotal")}</span><b>{won(q.sub)}</b></div><div><span>{t("hanbok.fee")}</span><b>{won(q.fee)}</b></div><div className="total"><span>{t("hanbok.total")}</span><strong>{won(q.total)}</strong></div><div className="hb-vat"><span>{t("hanbok.vat")}</span><b>{won(q.vat)}</b></div></div>
     <h3 className="section-title">{t("hanbok.pay.method")}</h3>
     {METHODS.map(([id, title, sub]) => <button key={id} className={`pay-method ${payMethod === id ? "selected" : ""}`} onClick={() => setPayMethod(id)}><span className="radio-dot" /><span><strong>{t(title)}</strong><small>{t(sub)}</small></span></button>)}
     <p className="hb-secure"><Icon name="check" size={13} /> {t("hanbok.pay.secure")}</p>
