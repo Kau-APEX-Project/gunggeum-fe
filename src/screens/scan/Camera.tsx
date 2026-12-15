@@ -27,6 +27,8 @@ import type { CameraCandidate } from "@/camera/connect-example.mjs";
 
 const percent = (score: number) => `${Math.round(score * 100)}%`;
 
+const MAX_ZOOM = 4; // 두 손가락으로 키울 수 있는 최대 배율 (1 = 확대 안 함)
+
 // name: 선택한 언어의 이름 / en: 서버에 보낼 질문에 쓰는 영어 이름
 function describe(c: CameraCandidate, places: Place[], lang: Lang, t: TFunction) {
   const serial = c.card_id ? Number(c.card_id.replace(/^b-/, "")) : NaN;
@@ -61,6 +63,11 @@ export function Camera({ result }: { result?: "high" | "low" }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [live, setLive] = useState<"starting" | "on" | "denied" | "failed">("starting");
   const shooting = !result && !comparing; // T-20 촬영 화면 (측정 화면 ?cameraCompare=1 에서는 미리보기를 켜지 않음)
+  // 두 손가락 확대: 브라우저 화면이 아니라 카메라 영상만 키움 (배율은 영상을 가운데 기준으로 키우는 방식)
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  const changeZoom = (z: number) => { zoomRef.current = z; setZoom(z); };
 
   // 카메라 화면에 들어오면 인식기를 준비하고 나가면 정리
   useEffect(() => {
@@ -78,6 +85,7 @@ export function Camera({ result }: { result?: "high" | "low" }) {
     let stream: MediaStream | null = null;
     let cancelled = false;
     setLive("starting");
+    changeZoom(1);
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) { setLive("failed"); return; }
       try {
@@ -100,14 +108,53 @@ export function Camera({ result }: { result?: "high" | "low" }) {
     };
   }, [shooting]);
 
+  // 촬영 화면에서 두 손가락을 벌리면 카메라 영상만 확대하고, 브라우저 자체 확대는 막음
+  useEffect(() => {
+    const el = screenRef.current;
+    if (!shooting || !el) return;
+    let startDist = 0;
+    let startZoom = 1;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      e.preventDefault();
+      startDist = dist(e.touches) || 1;
+      startZoom = zoomRef.current;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !startDist) return;
+      e.preventDefault();
+      changeZoom(Math.min(MAX_ZOOM, Math.max(1, startZoom * (dist(e.touches) / startDist))));
+    };
+    const onEnd = (e: TouchEvent) => { if (e.touches.length < 2) startDist = 0; };
+    const stopGesture = (e: Event) => e.preventDefault(); // 사파리의 화면 확대 제스처
+    el.addEventListener("touchstart", onStart, { passive: false });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    const gestures = ["gesturestart", "gesturechange", "gestureend"];
+    gestures.forEach((n) => el.addEventListener(n, stopGesture));
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+      gestures.forEach((n) => el.removeEventListener(n, stopGesture));
+    };
+  }, [shooting]);
+
   // 셔터: 미리보기가 켜져 있으면 지금 화면을 사진으로 캡처, 아니면 기기 카메라 앱을 엶
   const shoot = () => {
     const video = videoRef.current;
     if (live !== "on" || !video || !video.videoWidth) { cameraInput.current?.click(); return; }
+    // 확대한 만큼 영상 가운데를 잘라 사진으로 만듦 (확대 안 했으면 전체 화면 그대로)
+    const z = zoomRef.current;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const sw = vw / z, sh = vh / z;
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.width = Math.round(sw);
+    canvas.height = Math.round(sh);
+    canvas.getContext("2d")?.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {
       if (!blob) { cameraInput.current?.click(); return; }
       submitPhoto(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
@@ -149,10 +196,11 @@ export function Camera({ result }: { result?: "high" | "low" }) {
         : cam.busy
         ? preparing ? t("camera.status.setup") : t("camera.status.recognizing")
         : preparing ? t("camera.status.ready") : t("camera.status.prompt");
-    return <div className="camera-screen cam-live">
-      {shooting && <video ref={videoRef} className="cam-video" playsInline muted autoPlay aria-hidden="true" />}
+    return <div ref={screenRef} className="camera-screen cam-live cam-shoot">
+      {shooting && <video ref={videoRef} className="cam-video" style={{ transform: `scale(${zoom})` }} playsInline muted autoPlay aria-hidden="true" />}
       {photoBg}{topBar}
       <div className="viewfinder"><span /><span /><span /><span /><p>{t("camera.viewfinder")}</p></div>
+      {zoom > 1.01 && <button className="cam-zoom" onClick={() => changeZoom(1)}>{zoom.toFixed(1)}×</button>}
       <p className="cam-status" role="status">{status}</p>
       {cam.errorCode && isSetupError(cam.errorCode) && <button className="cam-retry" onClick={() => enterCamera()}>{t("common.tryAgain")}</button>}
       <button className="cam-gallery" disabled={cam.busy} onClick={() => galleryInput.current?.click()} aria-label={t("camera.gallery")}>
