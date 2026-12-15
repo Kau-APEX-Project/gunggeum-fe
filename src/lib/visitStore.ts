@@ -22,6 +22,7 @@ export type VisitSnapshot = {
   visited: string[];                             // 스탬프를 받은 장소 id (앱을 껐다 켜도 유지)
   arrival: { poiId: string; t: number } | null;  // 도착 알림 대기 (T-13 에서 사용)
   position: { lat: number; lng: number } | null;
+  manualPoi: string | null;                      // 위치가 불확실할 때 목록에서 직접 고른 장소 id (GPS 가 다시 정확해지면 비움)
 };
 
 const KEY = "gunggeum.visit";
@@ -33,7 +34,7 @@ function readSaved(): Saved {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Saved; } catch { return {}; }
 }
 
-let snap: VisitSnapshot = { tracking: "off", permission: "unknown", weakGps: false, accuracy: null, visited: readSaved().visited ?? [], position: null, arrival: null };
+let snap: VisitSnapshot = { tracking: "off", permission: "unknown", weakGps: false, accuracy: null, visited: readSaved().visited ?? [], position: null, arrival: null, manualPoi: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<VisitSnapshot>) {
   snap = { ...snap, ...patch };
@@ -43,6 +44,8 @@ const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listen
 export const useVisit = () => useSyncExternalStore(subscribe, () => snap);
 export const getVisit = () => snap;
 export const clearArrival = () => set({ arrival: null });
+/** 위치가 불확실할 때 "I'm here now" 로 고른 장소를 지금 위치로 씀. null 이면 다시 GPS 를 씀 */
+export const setManualPoi = (poiId: string | null) => set({ manualPoi: poiId });
 
 /**
  * 도착 알림에 보여 줄 "대표 장소"를 고름
@@ -91,7 +94,7 @@ function noteAccuracy(accuracy: number) {
     if (badStreak >= WEAK_STREAK && !snap.weakGps) set({ weakGps: true });
   } else {
     badStreak = 0;
-    if (snap.weakGps) set({ weakGps: false });
+    if (snap.weakGps || snap.manualPoi) set({ weakGps: false, manualPoi: null }); // GPS 가 다시 정확해지면 직접 고른 위치도 비움
   }
 }
 
@@ -145,6 +148,7 @@ function onError(err: GeolocationPositionError) {
  * maxM 을 주면 그 거리(m) 안일 때만 (기본 Infinity = 얼마나 멀든 가장 가까운 곳, 30 = 지금 그 전각 안)
  */
 export function whereNow(maxM = Infinity): string | undefined {
+  if (snap.manualPoi) return snap.manualPoi; // 직접 고른 위치가 있으면 그곳 ("I'm here now")
   return judge?.where(maxM) ?? undefined;
 }
 
@@ -221,7 +225,7 @@ export function resetVisits() {
   try { localStorage.removeItem(KEY); } catch { /* 무시 */ }
   judge = null;
   preparing = null;
-  set({ visited: [], arrival: null, weakGps: false, accuracy: null });
+  set({ visited: [], arrival: null, weakGps: false, accuracy: null, manualPoi: null });
 }
 
 // 브라우저 콘솔(F12)에서 시험: gunggeumVisit.fakeWalk("place:geunjeongjeon-hall")
