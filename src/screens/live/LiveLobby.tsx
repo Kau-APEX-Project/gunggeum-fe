@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { QrScanner } from "@/components/ui/QrScanner";
 import { useApp } from "@/context/AppContext";
 import { useT, type MessageKey } from "@/i18n";
 import { USE_MOCK, fetchToursToday } from "@/lib/api";
 import { useLanguage } from "@/lib/language";
-import type { TourRow } from "@/lib/liveProtocol";
+import { parseScannedSession, type TourRow } from "@/lib/liveProtocol";
 import { joinLive, startDemo } from "@/lib/liveStore";
 import "@/styles/connect.css";
 
@@ -27,6 +28,7 @@ export function LiveLobby() {
   const [tours, setTours] = useState<TourRow[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [showCode, setShowCode] = useState(false);
+  const [scanning, setScanning] = useState(false); // 화면 안 QR 스캐너를 열었는지
   const [code, setCode] = useState("");
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState("");
@@ -50,7 +52,15 @@ export function LiveLobby() {
     else setJoinError(t(result === "not_found" ? "live.err.notFoundCode" : result === "rate_limit" ? "live.err.rateLimit" : "live.err.server"));
   }
 
-  return <div className="screen-pad"><div className="live-hero"><Icon name="tour" size={38} /><h1>{t("live.lobby.title")}</h1><p>{t("live.lobby.intro")}</p></div>
+  // QR 을 읽으면 스캐너를 닫고 바로 입장, 세션 QR 이 아니면 안내
+  function onScanned(text: string) {
+    setScanning(false);
+    const scanned = parseScannedSession(text);
+    if (scanned) { setCode(scanned); join(scanned); }
+    else { setShowCode(true); setJoinError(t("live.scan.invalid")); }
+  }
+
+  return <div className="screen-pad">{scanning && <QrScanner onResult={onScanned} onClose={() => setScanning(false)} />}<div className="live-hero"><Icon name="tour" size={38} /><h1>{t("live.lobby.title")}</h1><p>{t("live.lobby.intro")}</p></div>
     <h2 className="section-title">{t("live.lobby.today")}</h2><div className="schedule">
       {!USE_MOCK && tours === null && !loadFailed && <p className="lobby-note" role="status">{t("live.lobby.loading")}</p>}
       {loadFailed && <p className="lobby-note" role="alert">{t("live.lobby.loadFail")}</p>}
@@ -63,7 +73,8 @@ export function LiveLobby() {
         {openTour === i && <p className="tour-detail">{row.guideName ? t("live.lobby.detailGuide", { time: row.time, guide: row.guideName, button: t("live.lobby.join") }) : t("live.lobby.detail", { time: row.time, button: t("live.lobby.join") })}</p>}
       </div>)}
     </div>
-    <div className="lobby-actions"><Button onClick={() => setShowCode(!showCode)}><Icon name="camera" /> {t("live.lobby.scan")}</Button>
+    <div className="lobby-actions"><Button onClick={() => { setJoinError(""); setScanning(true); }}><Icon name="camera" /> {t("live.lobby.scan")}</Button>
+      <button className="text-button" onClick={() => setShowCode(!showCode)}>{t("live.lobby.enterCode")}</button>
       {showCode && <div className="code-entry"><p>{t("live.lobby.scanHelp")}</p>
         <div className="code-row"><input value={code} maxLength={12} placeholder="GB-1042" aria-label={t("live.lobby.codeLabel")} onChange={(e) => { setCode(e.target.value); setJoinError(""); }} /><button disabled={!code.trim() || joining} onClick={() => join(code)}>{joining ? t("live.lobby.joining") : t("live.lobby.joinShort")}</button></div>
         {joinError && <p className="field-error" role="alert">{joinError}</p>}</div>}

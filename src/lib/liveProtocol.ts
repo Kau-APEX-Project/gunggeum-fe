@@ -64,6 +64,16 @@ export function listenUrl(wsBase: string, code: string, lang: string) {
   return `${wsBase}/ws/sessions/${encodeURIComponent(code)}/listen?lang=${encodeURIComponent(lang)}`;
 }
 
+/** 화면 안 스캐너로 읽은 QR 글자에서 세션 코드를 꺼냄. 주소(https://…/live/GB-1042)나 코드(GB-1042) 모양이 아니면 null */
+export function parseScannedSession(text: string): string | null {
+  const raw = text.trim();
+  try {
+    const fromUrl = parseLiveCode(new URL(raw).pathname);
+    if (fromUrl) return fromUrl;
+  } catch { /* 주소가 아니면 코드 그대로인지 봄 */ }
+  return /^[A-Za-z0-9-]{3,24}$/.test(raw) ? normalizeCode(raw) : null;
+}
+
 /** 주소가 /live/GB-1042 모양이면 세션 코드를 꺼냄 (QR 로 들어온 경우) */
 export function parseLiveCode(pathname: string): string | null {
   const m = pathname.match(/^\/live\/([A-Za-z0-9-]{3,24})\/?$/);

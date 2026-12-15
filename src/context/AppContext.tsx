@@ -8,6 +8,11 @@ import type { HbBooking, HbRecord, ScreenId } from "@/types";
 function useAppState() {
   const [screen, setScreen] = useState<ScreenId>(() => new URLSearchParams(location.search).get("cameraCompare") === "1" ? "T-20" : "T-00");
   const [history, setHistory] = useState<ScreenId[]>([]);
+  // 폰의 뒤로가기(브라우저 기록)와 앱 안의 화면 기록을 맞추기 위한 값
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const screenRef = useRef<ScreenId>("T-00");
+  const skipPop = useRef(false); // 앱 안의 뒤로가기 버튼이 history.back() 을 불렀을 때 그 popstate 는 건너뜀
   const [indexOpen, setIndexOpen] = useState(false);
   const [noun, setNoun] = useState<string | null>(null);
   const [audio, setAudio] = useState(false);
@@ -60,6 +65,7 @@ function useAppState() {
     // 지도·목록(goToPlace)이 아닌 곳에서 건물 상세로 오면 선택을 비워서 샘플 화면을 보여 줌
     if (next === "T-12") setSelectedPlaceId(null);
     setHistory((items) => (next === screen ? items : [...items, screen]));
+    if (next !== screen) window.history.pushState({ gg: 1 }, ""); // 화면을 옮길 때마다 브라우저 기록도 한 칸 쌓음 (폰의 뒤로가기가 앱 안에서 한 화면 뒤로 가게)
     setScreen(next);
     setOpenTour(null);
     if (!keepIndex) setIndexOpen(false);
@@ -96,8 +102,30 @@ function useAppState() {
     if (previous) {
       setScreen(previous);
       setHistory((items) => items.slice(0, -1));
+      // 브라우저 기록도 한 칸 되돌림. 그때 생기는 popstate 는 이미 처리했으므로 건너뜀
+      skipPop.current = true;
+      window.setTimeout(() => { skipPop.current = false; }, 400);
+      window.history.back();
     } else go("T-10");
   }
+
+  // 폰의 뒤로가기·브라우저 뒤로가기: 앱이 꺼지지 않고 앱 안에서 이전 화면으로 감 (앱 안의 기록이 비어 있으면 지도 홈으로)
+  screenRef.current = screen;
+  useEffect(() => {
+    const onPop = () => {
+      if (skipPop.current) { skipPop.current = false; return; }
+      const previous = historyRef.current.at(-1);
+      if (previous) {
+        setScreen(previous);
+        setHistory((items) => items.slice(0, -1));
+      } else if (screenRef.current !== "T-10" && screenRef.current !== "T-00") {
+        setScreen("T-10");
+      }
+      setIndexOpen(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     if (!sessionLive && ["T-31", "S-02", "S-04"].includes(screen)) go("T-32", true);
