@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { MapView } from "@/screens/map/MapView";
 import { useApp } from "@/context/AppContext";
@@ -14,6 +14,8 @@ import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import { clearArrival, ensureVisitTracking, representative, useVisit } from "@/lib/visitStore";
 import { NoticeBanner } from "@/components/layout/NoticeBanner";
 import type { ScreenId } from "@/types";
+
+const ARRIVAL_TOAST_SEC = 8; // 도착 안내가 저절로 사라지기까지(초)
 
 export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   const { screen, audio, setAudio, setAudioPlaying, hanbokHidden, setHanbokHidden, servicesOpen, setServicesOpen, go, goToPlace } = useApp();
@@ -32,6 +34,16 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
     : nav.plan && nav.plan.stops.length > 0 ? { to: "T-15", label: t("map.fab.view") } : { to: "T-14", label: t("map.fab.recommend") };
   const arrived = visit.arrival ? representative(places, visit.arrival.poiId) : undefined; // 방금 도착한 장소의 대표 (없으면 시안 예시)
   const play = () => { setGuideTrack(arrived ?? null); setAudio(true); setAudioPlaying(true); if (arrived) goToPlace(arrived.id); else go("T-12"); clearArrival(); };
+  // 도착 안내(T-13)는 화면을 누르거나 ARRIVAL_TOAST_SEC 초가 지나면 닫힘 (지도 홈으로 돌아가고 안내 대기를 비움)
+  const toastOpen = screen === "T-13";
+  const dismissToast = () => { clearArrival(); go("T-10"); };
+  const dismissRef = useRef(dismissToast);
+  dismissRef.current = dismissToast;
+  useEffect(() => {
+    if (!toastOpen) return;
+    const timer = setTimeout(() => dismissRef.current(), ARRIVAL_TOAST_SEC * 1000);
+    return () => clearTimeout(timer);
+  }, [toastOpen, visit.arrival?.t]);
   return <div className="map-screen">
     {offline && <div className="state-banner"><strong>{t("map.offline.title")}</strong> {t("map.offline.body")}</div>}
     {(state === "gps" || weak) && <div className="state-banner"><strong>{t("map.gps.title")}</strong> {t("map.gps.body")}<button onClick={() => go("T-11")}>{t("map.gps.choose")}</button></div>}
@@ -43,6 +55,6 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
     {SHOW_HANBOK && !state && screen === "T-10" && !hanbokHidden && <div className="hanbok-card"><div><strong>{t("hanbok.map.cardTitle")}</strong><small>{t("hanbok.map.cardSub")}</small><button className="hide-this" onClick={() => setHanbokHidden(true)}>{t("hanbok.map.hide")}</button></div><button className="card-cta" onClick={() => go("T-60")}>{t("hanbok.map.rental")}</button></div>}
     <button className="route-fab" onClick={() => go(routeFab.to)}><Icon name="route" size={18} /> {routeFab.label}</button>
     {SHOW_PROTOTYPE && state !== "gps" && <button className="simulate" onClick={() => go("T-13")}>Simulate arrival</button>}
-    {(state === "arrival" || screen === "T-13") && <div className="arrival-toast"><Icon name="location" /><span>{t.rich("map.arrived", { name: <strong>{arrived ? placeName(arrived, lang) : "Geunjeongjeon"}</strong> })}</span><button onClick={play}>{t("map.playGuide")} <Icon name="play" size={14} /></button></div>}
+    {(state === "arrival" || screen === "T-13") && <div className="arrival-toast" onClick={toastOpen ? dismissToast : undefined}><Icon name="location" /><span>{t.rich("map.arrived", { name: <strong>{arrived ? placeName(arrived, lang) : "Geunjeongjeon"}</strong> })}</span><button onClick={(e) => { e.stopPropagation(); play(); }}>{t("map.playGuide")} <Icon name="play" size={14} /></button></div>}
   </div>;
 }

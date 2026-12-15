@@ -14,5 +14,7 @@ export function quote(shop: (typeof hanbokShops)[number], b: HbBooking) {
   b.acc.forEach((a) => lines.push({ kind: "acc", id: a, amount: hbAcc[a] }));
   const sub = lines.reduce((n, l) => n + l.amount, 0);
   const fee = 1000;
-  return { adult, child, lines, sub, fee, total: sub + fee };
+  const total = sub + fee;
+  const vat = Math.round(total / 11); // 부가세 10%가 이미 가격에 포함된 것으로 보고, 합계 중 세금 몫만 따로 보여 줌(합계는 그대로)
+  return { adult, child, lines, sub, fee, vat, total };
 }

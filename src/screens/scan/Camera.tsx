@@ -57,6 +57,10 @@ export function Camera({ result }: { result?: "high" | "low" }) {
   pick.current = goToPlace;
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
+  // 화면 안 후면 카메라 미리보기: "on" 이면 셔터가 미리보기 화면을 캡처, "denied"·"failed" 면 예전처럼 기기 카메라 앱을 엶
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [live, setLive] = useState<"starting" | "on" | "denied" | "failed">("starting");
+  const shooting = !result && !comparing; // T-20 촬영 화면 (측정 화면 ?cameraCompare=1 에서는 미리보기를 켜지 않음)
 
   // 카메라 화면에 들어오면 인식기를 준비하고 나가면 정리
   useEffect(() => {
@@ -67,6 +71,48 @@ export function Camera({ result }: { result?: "high" | "low" }) {
       leaveCamera();
     };
   }, []);
+
+  // T-20 에 있는 동안 후면 카메라 미리보기를 켜고, 결과 화면으로 가거나 나가면 끔
+  useEffect(() => {
+    if (!shooting) return;
+    let stream: MediaStream | null = null;
+    let cancelled = false;
+    setLive("starting");
+    (async () => {
+      if (!navigator.mediaDevices?.getUserMedia) { setLive("failed"); return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        const video = videoRef.current;
+        if (cancelled || !video) { stream.getTracks().forEach((tr) => tr.stop()); return; }
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+        if (!cancelled) setLive("on");
+      } catch (e) {
+        if (cancelled) return;
+        const name = e instanceof DOMException ? e.name : "";
+        setLive(name === "NotAllowedError" || name === "SecurityError" ? "denied" : "failed");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      stream?.getTracks().forEach((tr) => tr.stop());
+      if (videoRef.current) videoRef.current.srcObject = null;
+    };
+  }, [shooting]);
+
+  // 셔터: 미리보기가 켜져 있으면 지금 화면을 사진으로 캡처, 아니면 기기 카메라 앱을 엶
+  const shoot = () => {
+    const video = videoRef.current;
+    if (live !== "on" || !video || !video.videoWidth) { cameraInput.current?.click(); return; }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) { cameraInput.current?.click(); return; }
+      submitPhoto(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
+    }, "image/jpeg", 0.92);
+  };
 
   // 새 결과가 오면 T-20 > T-21(92% 이상) 또는 T-22 로 이동
   const top = cam.candidates[0];
@@ -98,10 +144,13 @@ export function Camera({ result }: { result?: "high" | "low" }) {
     const preparing = cam.phase === "preparing";
     const status = cam.errorCode
       ? t(cameraErrorKey(cam.errorCode))
-      : cam.busy
+      : live === "denied" && !cam.busy
+        ? t("camera.denied.required")
+        : cam.busy
         ? preparing ? t("camera.status.setup") : t("camera.status.recognizing")
         : preparing ? t("camera.status.ready") : t("camera.status.prompt");
     return <div className="camera-screen cam-live">
+      {shooting && <video ref={videoRef} className="cam-video" playsInline muted autoPlay aria-hidden="true" />}
       {photoBg}{topBar}
       <div className="viewfinder"><span /><span /><span /><span /><p>{t("camera.viewfinder")}</p></div>
       <p className="cam-status" role="status">{status}</p>
@@ -109,7 +158,7 @@ export function Camera({ result }: { result?: "high" | "low" }) {
       <button className="cam-gallery" disabled={cam.busy} onClick={() => galleryInput.current?.click()} aria-label={t("camera.gallery")}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="9" r="1.6" /><path d="M21 16l-5-5-8 9" /></svg>
       </button>
-      <button className="shutter" disabled={cam.busy} onClick={() => cameraInput.current?.click()} aria-label={t("camera.shutter")}><span /></button>
+      <button className="shutter" disabled={cam.busy} onClick={shoot} aria-label={t("camera.shutter")}><span /></button>
       <input ref={cameraInput} className="cam-input" type="file" accept="image/*" capture="environment" onChange={onFile} tabIndex={-1} />
       <input ref={galleryInput} className="cam-input" type="file" accept="image/*" onChange={onFile} tabIndex={-1} />
     </div>;

@@ -8,7 +8,8 @@ import { createJudge, distToPolygon, type Judge, type JudgeEvent, type JudgeFix,
 // GPS 방문 판정 연결부
 //   휴대폰 위치(watchPosition) > BE 의 판정 모듈(judge.mjs) → 이벤트
 //   audio = 한 곳에 7초 머묾 > 도착 알림(T-13),  stamp = 25초 머묾 > 여권 스탬프
-// 위치는 기기 안에서만 쓰고 서버로 보내지 않음. 서버에는 "어느 장소에서 도착/스탬프가 났는지" 합계용으로만 보냄
+// 위치 좌표는 서버로 보내지 않음. 서버에는 "어느 장소에서 도착/스탬프가 났는지" 합계용으로 보내고,
+// 코스·질문을 보낼 때만 "지금 가장 가까운 장소 id"(whereNow)를 함께 보냄
 
 type Zones = { features: { properties: { id: string }; geometry: { coordinates: number[][][] } }[] };
 export type VisitEvent = JudgeEvent;
@@ -137,6 +138,14 @@ function onError(err: GeolocationPositionError) {
   } else {
     set({ weakGps: true }); // 신호 없음·시간 초과: 위치를 못 잡는 중
   }
+}
+
+/**
+ * 지금 위치에서 가장 가까운 장소 id (코스·질문 요청에 같이 보냄). 위치를 아직 모르면 undefined
+ * maxM 을 주면 그 거리(m) 안일 때만 (기본 Infinity = 얼마나 멀든 가장 가까운 곳, 30 = 지금 그 전각 안)
+ */
+export function whereNow(maxM = Infinity): string | undefined {
+  return judge?.where(maxM) ?? undefined;
 }
 
 /** 위치 추적 시작. "Allow location" 버튼을 누를 때 부름 (브라우저가 허용 여부를 물어봄) */

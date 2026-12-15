@@ -20,7 +20,9 @@ const SRC = "gg-places";
 // 지도를 움직일 수 있는 범위: 전각이 모여 있는 곳에서 이만큼(도 단위, 약 300~350m) 더 나가면 막힘
 const PAN_MARGIN_LNG = 0.0035;
 const PAN_MARGIN_LAT = 0.003;
-const LABEL_MIN_ZOOM = 16.5; 
+const LABEL_MIN_ZOOM = 16.5;
+// 확대할수록 이름표 글자도 커짐(줌 15→11px, 18→14px, 20→18px)
+const LABEL_TEXT_SIZE = ["interpolate", ["linear"], ["zoom"], 15, 11, 18, 14, 20, 18] as any; 
 const HIDDEN_LAYERS = new Set(["osm-ways-line", "user-pins-circle"]);
 
 let ready = false;
@@ -68,7 +70,7 @@ async function loadStyle() {
         const gj = await r.json();
         labels = { sourceId: labelLayer.source, gj };
         style.sources[labelLayer.source].data = withLabels(gj, getLanguage());
-        labelLayer.layout = { ...(labelLayer.layout ?? {}), "text-field": ["get", "_label"] };
+        labelLayer.layout = { ...(labelLayer.layout ?? {}), "text-field": ["get", "_label"], "text-size": LABEL_TEXT_SIZE };
       }
     } catch (err) {
       console.warn("[map] 이름표 데이터를 못 가져와 서버 기본 이름표를 씁니다", err); // 실패해도 지도는 서버 기본 이름표로 계속 보임
@@ -156,7 +158,7 @@ function ensurePlaceLayers(map: maplibre.Map, onPick: (id: string) => void) {
   map.addLayer({
     id: "gg-pin-labels", type: "symbol", source: SRC, minzoom: LABEL_MIN_ZOOM,
     layout: {
-      "text-field": ["get", "label"], "text-font": ["Regular"], "text-size": 11,
+      "text-field": ["get", "label"], "text-font": ["Regular"], "text-size": LABEL_TEXT_SIZE,
       "text-anchor": "top", "text-offset": [0, 0.7], "text-max-width": 8,
       "symbol-sort-key": ["get", "rank"],
     },
@@ -182,10 +184,13 @@ function ensurePlaceLayers(map: maplibre.Map, onPick: (id: string) => void) {
   });
   map.on("mouseenter", "gg-pins", () => { map.getCanvas().style.cursor = "pointer"; });
   map.on("mouseleave", "gg-pins", () => { map.getCanvas().style.cursor = ""; });
+  // 내 위치 점(파란 점): 평소 지도에서도 보임. 코스·길 안내 레이어가 생기면 그 위로 다시 올림
+  map.addSource(ME_SRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({ id: ME_LAYER, type: "circle", source: ME_SRC, paint: { "circle-radius": 7, "circle-color": "#1c7ed6", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } } as any);
 }
 
 const NO_STOPS: never[] = [];
-const ROUTE_SRC = "gg-route", STOPS_SRC = "gg-route-stops", ME_SRC = "gg-me", START_SRC = "gg-route-start";
+const ROUTE_SRC = "gg-route", STOPS_SRC = "gg-route-stops", ME_SRC = "gg-me", ME_LAYER = "gg-me-dot", START_SRC = "gg-route-start";
 const MIN_GAP = 24; // 번호 동그라미끼리 겹치지 않게 벌려 둘 최소 간격(화면 픽셀)
 
 // 가까이 붙은 번호(예: 5번 향원지와 6번 향원정)가 겹치지 않도록, 지금 확대 수준에서 24px 이상 떨어지게 살짝 벌린 위치를 돌려줌
@@ -215,7 +220,6 @@ function ensureRouteLayers(map: maplibre.Map, onPickStop: (i: number) => void, p
   const primary = cssVar("--color-primary", "#BF1F1C");
   map.addSource(ROUTE_SRC, { type: "geojson", data: emptyFc as any });
   map.addSource(STOPS_SRC, { type: "geojson", data: emptyFc as any });
-  map.addSource(ME_SRC, { type: "geojson", data: emptyFc as any });
   map.addSource(START_SRC, { type: "geojson", data: emptyFc as any });
   if (!map.hasImage("gg-flag")) map.addImage("gg-flag", makeFlagImage(), { pixelRatio: 2 });
   map.addLayer({ id: "gg-route-line", type: "line", source: ROUTE_SRC, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": primary, "line-width": 5, "line-opacity": 0.9 } } as any);
@@ -245,7 +249,7 @@ function ensureRouteLayers(map: maplibre.Map, onPickStop: (i: number) => void, p
     id: "gg-route-start", type: "symbol", source: START_SRC,
     layout: { "icon-image": "gg-flag", "icon-anchor": "bottom-left", "icon-offset": [0, -14], "icon-allow-overlap": true, "icon-ignore-placement": true },
   } as any);
-  map.addLayer({ id: "gg-me-dot", type: "circle", source: ME_SRC, paint: { "circle-radius": 7, "circle-color": "#1c7ed6", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } } as any);
+  if (map.getLayer(ME_LAYER)) map.moveLayer(ME_LAYER); // 내 위치 점은 경로·번호 위에 그려지게 맨 위로
   // 번호는 작아서 손가락으로 누르기 어려우므로 주변 14px 안에서 가장 가까운 번호를 고름
   const TAP = 14;
   const near = (p: maplibre.Point) => map.queryRenderedFeatures([[p.x - TAP, p.y - TAP], [p.x + TAP, p.y + TAP]], { layers: ["gg-route-stops"] });
@@ -376,7 +380,6 @@ export function MapView({ route = false, preview = false, selected = null, onPic
     if (!showRoute || status !== "ready" || !map) return;
     ensureRouteLayers(map, (i) => pickStopRef.current?.(i), () => !previewRef.current);
     const src = (id: string) => map.getSource(id) as maplibre.GeoJSONSource | undefined;
-    const pos = visit.position ? [visit.position.lng, visit.position.lat] : null;
     // 선: 미리보기는 코스 전체(곳과 곳 사이 걷는 길을 이어 붙임), 길 안내는 지금 가는 곳까지
     const line: LngLat[] | null = preview
       ? (nav.plan?.stops ?? []).flatMap((s) => s.coords)
@@ -392,8 +395,15 @@ export function MapView({ route = false, preview = false, selected = null, onPic
       })),
     } as any);
     src(START_SRC)?.setData(startPos ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: startPos } }] } as any : emptyFc as any);
-    src(ME_SRC)?.setData(pos ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: pos } }] } as any : emptyFc as any);
-  }, [showRoute, preview, status, nav.leg, stops, nav.idx, selected, visit.position, startPos, hasReturn, zoomTick]);
+  }, [showRoute, preview, status, nav.leg, stops, nav.idx, selected, startPos, hasReturn, zoomTick]);
+
+  // 내 위치 점: 코스·길 안내가 아닌 평소 지도에서도 보임
+  useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !map) return;
+    const p = visit.position;
+    (map.getSource(ME_SRC) as maplibre.GeoJSONSource | undefined)?.setData(p ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [p.lng, p.lat] } }] } as any : emptyFc as any);
+  }, [status, visit.position]);
 
   // 확대·축소가 끝나면 가까운 번호를 다시 벌림
   useEffect(() => {
