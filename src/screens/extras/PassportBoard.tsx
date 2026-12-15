@@ -39,7 +39,18 @@ export function PassportBoard({ items, visitedLabel, notVisitedLabel, onPick }: 
   const byId = new Map(items.map((x) => [x.id, x]));
   const last = PASSPORT_PLACES.length - 1;
   return <div className="passport-board"><svg viewBox={`0 0 ${W} ${H}`} role="group">
-    <defs>{PASSPORT_PLACES.map((p, i) => <clipPath id={`pp-clip-${i}`} key={p.id}><circle cx={p.x} cy={p.y} r={p.r} /></clipPath>)}</defs>
+    <defs>
+      {PASSPORT_PLACES.map((p, i) => <clipPath id={`pp-clip-${i}`} key={p.id}><circle cx={p.x} cy={p.y} r={p.r} /></clipPath>)}
+      {/* 방문 전 사진을 흑백으로: 사파리는 SVG 안 image 에 CSS filter 를 적용하지 않아 SVG 자체 필터를 씀 (색을 빼고 살짝 밝게·옅게) */}
+      <filter id="pp-gray" colorInterpolationFilters="sRGB">
+        <feColorMatrix type="saturate" values="0" />
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="0.952" intercept="0.075" />
+          <feFuncG type="linear" slope="0.952" intercept="0.075" />
+          <feFuncB type="linear" slope="0.952" intercept="0.075" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
     <Decor />
     {PASSPORT_PLACES.slice(0, last).map((_, i) => <path key={`r${i}`} d={roadPath(i)} fill="none" stroke={byId.get(PASSPORT_PLACES[i + 1].id)?.visited ? "#cfe3da" : "#e4e1d9"} strokeWidth="16" strokeLinecap="round" />)}
     {PASSPORT_PLACES.slice(0, last).map((_, i) => <path key={`d${i}`} d={roadPath(i)} fill="none" stroke={byId.get(PASSPORT_PLACES[i + 1].id)?.visited ? "#125945" : "#fff"} strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />)}
@@ -55,7 +66,7 @@ export function PassportBoard({ items, visitedLabel, notVisitedLabel, onPick }: 
         <circle cx={p.x} cy={p.y} r={p.r + 2} fill="#fff" />
         <g clipPath={`url(#pp-clip-${i})`}>
           <circle className="pp-pic" cx={p.x} cy={p.y} r={p.r} />
-          {it.photo && <image href={it.photo} x={p.x - p.r} y={p.y - p.r} width={p.r * 2} height={p.r * 2} preserveAspectRatio="xMidYMid slice" />}
+          {it.photo && <image href={it.photo} filter={it.visited ? undefined : "url(#pp-gray)"} x={p.x - p.r} y={p.y - p.r} width={p.r * 2} height={p.r * 2} preserveAspectRatio="xMidYMid slice" />}
         </g>
         <circle className="pp-ring" cx={p.x} cy={p.y} r={p.r} />
         <g className="pp-seal" transform={`translate(${sx} ${sy}) rotate(-14)`}><circle r={sr} /><text dy=".35em">宮</text></g>
