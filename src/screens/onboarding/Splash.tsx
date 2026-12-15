@@ -16,7 +16,5 @@ export function Splash() {
     <div className="no-signup"><Icon name="check" size={17} /> {t("splash.noSignup")}</div>
     <Button onClick={() => { if (!SHOW_PROTOTYPE) setMockGps(false); prefetchCamera(); go(isOnboarded() ? "T-10" : "T-01"); }}>{isOnboarded() ? t("splash.continue") : t("splash.start")}</Button>
     <button className="guide-entry" onClick={() => go("G-01")}>{t("splash.guideEntry")} <Icon name="chevron" size={15} /></button>
-    {/* 시험용: 진짜 GPS 대신 지도 위 조이스틱으로 내 위치를 움직임 (이 방문은 서버 통계에 넣지 않음) */}
-    <button className="guide-entry" onClick={() => { setMockGps(true); prefetchCamera(); go(isOnboarded() ? "T-10" : "T-01"); }}>{t("splash.mockEntry")} <Icon name="chevron" size={15} /></button>
   </div>;
 }
