@@ -28,6 +28,7 @@ export type VisitSnapshot = {
 const KEY = "gunggeum.visit";
 const WEAK_ACCURACY = 25; // m. judge.mjs 의 maxAccuracy 와 같은 기준
 const WEAK_STREAK = 5;    // 나쁜 샘플이 연속 5번이면 "위치가 불확실"
+const GOOD_STREAK = 5;    // 직접 고른 위치가 있을 때, 좋은 샘플이 연속 5번이면 GPS 로 돌아감
 
 type Saved = { visited?: string[]; lastAudio?: Record<string, number> };
 function readSaved(): Saved {
@@ -86,15 +87,21 @@ function prepare() {
 
 // ---------- 위치 한 번(샘플)을 처리 ----------
 let badStreak = 0;
+let goodStreak = 0;
 function noteAccuracy(accuracy: number) {
   const rounded = Math.round(accuracy);
   if (rounded !== snap.accuracy) set({ accuracy: rounded });
   if (accuracy > WEAK_ACCURACY) {
     badStreak++;
+    goodStreak = 0;
     if (badStreak >= WEAK_STREAK && !snap.weakGps) set({ weakGps: true });
   } else {
     badStreak = 0;
-    if (snap.weakGps || snap.manualPoi) set({ weakGps: false, manualPoi: null }); // GPS 가 다시 정확해지면 직접 고른 위치도 비움
+    goodStreak++;
+    if (snap.manualPoi) {
+      // 직접 고른 위치는 좋은 샘플이 연속 GOOD_STREAK 번일 때만 풀어 줌 (정확도가 경계값에서 흔들려도 바로 사라지지 않게)
+      if (goodStreak >= GOOD_STREAK) set({ weakGps: false, manualPoi: null });
+    } else if (snap.weakGps) set({ weakGps: false });
   }
 }
 
@@ -171,7 +178,7 @@ export async function startVisitTracking(): Promise<void> {
 export function stopVisitTracking() {
   if (watchId !== null && typeof navigator !== "undefined") navigator.geolocation.clearWatch(watchId);
   watchId = null;
-  set({ tracking: "off", weakGps: false });
+  set({ tracking: "off", weakGps: false, manualPoi: null }); // 추적이 꺼지면 직접 고른 위치도 비움 (표시 없이 옛 위치가 쓰이지 않게)
 }
 
 /** 이미 위치 허용을 해 둔 사람은 지도 홈에 들어올 때 자동으로 추적을 시작 */
