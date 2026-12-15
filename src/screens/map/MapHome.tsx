@@ -35,7 +35,7 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   const arrived = visit.arrival ? representative(places, visit.arrival.poiId) : undefined; // 방금 도착한 장소의 대표 (없으면 시안 예시)
   const play = () => { setGuideTrack(arrived ?? null); setAudio(true); setAudioPlaying(true); if (arrived) goToPlace(arrived.id); else go("T-12"); clearArrival(); };
   // 도착 안내(T-13)는 화면을 누르거나 ARRIVAL_TOAST_SEC 초가 지나면 닫힘 (지도 홈으로 돌아가고 안내 대기를 비움)
-  const toastOpen = !state && screen === "T-13";
+  const toastOpen = screen === "T-13";
   const dismissToast = () => { clearArrival(); go("T-10"); };
   const dismissRef = useRef(dismissToast);
   dismissRef.current = dismissToast;
