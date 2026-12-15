@@ -250,6 +250,7 @@
   "live.lobby.ended": "Ended",
   "live.lobby.liveNow": "Live now",
   "live.lobby.upcoming": "Upcoming",
+  "live.lobby.rejoin": "Back to your live tour",
   "live.lobby.join": "Join live tour",
   "live.lobby.view": "View tour",
   "live.lobby.detail": "Starts at {time} in Korean. Live subtitles open when the guide starts the session — come back then and tap “{button}”.",

@@ -7,6 +7,8 @@ import { listenUrl, normalizeCode, parseServerMessage, pingMessage, resumeMessag
 //   관광객 실시간 자막(T-31)의 연결과 상태를 맡는 곳
 //   joinLive > 세션 확인(GET /api/sessions/{code}) > WebSocket(listen) 연결 > 자막·gap·mic·종료 수신
 //   끊기면 1, 2, 4, 8초… (최대 15초) 간격으로 다시 연결하고 연결되면 마지막 순번으로 resume 을 보냄
+//   들어간 세션과 받은 자막은 탭을 닫으면 사라지는 sessionStorage 에도 두어서, 새로고침·앱 재실행 뒤 restoreLive 로 이어 봄
+//   (서버는 자막을 다시 보내 주지 않으므로 받은 자막은 앱이 보관하고, 그사이 놓친 구간은 resume 으로 gap 을 받음)
 
 export type LiveStatus = "idle" | "checking" | "connecting" | "live" | "reconnecting" | "ended" | "failed";
 export type LiveItem = ({ kind: "line" } & LiveLine) | { kind: "gap"; fromSeq: number; toSeq: number };
@@ -25,7 +27,7 @@ export type LiveSnapshot = {
 const INITIAL: LiveSnapshot = { mode: "off", code: null, lang: "en", info: null, status: "idle", micOn: false, items: [], lastSeq: 0, failReason: null };
 let snap: LiveSnapshot = INITIAL;
 const listeners = new Set<() => void>();
-function set(patch: Partial<LiveSnapshot>) { snap = { ...snap, ...patch }; listeners.forEach((l) => l()); }
+function set(patch: Partial<LiveSnapshot>) { snap = { ...snap, ...patch }; save(); listeners.forEach((l) => l()); }
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 export const useLive = () => useSyncExternalStore(subscribe, () => snap);
 export const getLive = () => snap;
@@ -35,6 +37,36 @@ const MAX_ATTEMPTS = 8;     // 연속으로 못 붙으면 포기하고 "Try agai
 const PING_MS = 30000;
 const backoff = (n: number) => Math.min(1000 * 2 ** (n - 1), 15000);
 
+// ---------- 새로고침해도 이어 보기 (sessionStorage) ----------
+const SAVE_KEY = "gg.liveSession";
+const SAVE_MAX_AGE = 6 * 60 * 60 * 1000; // 6시간 넘은 기록은 버림 (투어 하나보다 충분히 김)
+type Saved = { v: 1; at: number; code: string; lang: Lang; info: SessionInfo | null; items: LiveItem[]; lastSeq: number };
+let lastSaved = "";
+
+function save() {
+  // 서버에 붙은 세션이고 아직 끝나지 않았을 때만 보관 (시안·종료·나가기는 지움)
+  const keep = snap.mode === "real" && snap.code && snap.status !== "ended" && snap.status !== "checking";
+  const key = keep ? `${snap.code}|${snap.lastSeq}|${snap.items.length}|${snap.info ? 1 : 0}` : "";
+  if (key === lastSaved) return; // 상태 글자만 바뀐 경우 등은 다시 쓰지 않음
+  lastSaved = key;
+  try {
+    if (!keep) { sessionStorage.removeItem(SAVE_KEY); return; }
+    const data: Saved = { v: 1, at: Date.now(), code: snap.code!, lang: snap.lang, info: snap.info, items: snap.items, lastSeq: snap.lastSeq };
+    sessionStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch { /* 저장 못 해도 이번 실행에서는 동작 */ }
+}
+
+function loadSaved(): Saved | null {
+  try {
+    const raw = sessionStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Saved;
+    if (d?.v !== 1 || typeof d.code !== "string" || !Array.isArray(d.items) || Date.now() - d.at > SAVE_MAX_AGE) { sessionStorage.removeItem(SAVE_KEY); return null; }
+    return d;
+  } catch { return null; }
+}
+
+// ---------- WebSocket ----------
 let ws: WebSocket | null = null;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -130,11 +162,25 @@ export function startDemo() {
 
 export type JoinResult = "ok" | "ended" | "not_found" | "rate_limit" | "error";
 
+/** 지금 들어가 있는 세션이 있는지 (Live Tour 탭·로비가 자막 화면으로 바로 돌려보낼 때 씀) */
+export const isInLive = (s: LiveSnapshot = snap) => s.mode !== "off";
+
+function watchOnline() {
+  if (!onlineHandler) { onlineHandler = () => { if (snap.status === "reconnecting" || snap.status === "failed") retryNow(); }; window.addEventListener("online", onlineHandler); }
+}
+
 /** 세션 코드로 입장. 서버가 아직 연결되지 않은(가짜 서버) 상태면 시안으로 들어감 */
 export async function joinLive(rawCode: string, lang: Lang): Promise<JoinResult> {
   if (USE_MOCK) { startDemo(); return "ok"; }
-  leaveLive();
   const code = normalizeCode(rawCode);
+  // 이미 같은 세션·같은 언어로 들어가 있으면 연결과 받은 자막을 그대로 둠 (끊겨 있으면 바로 다시 붙음)
+  if (snap.mode === "real" && snap.code === code && snap.lang === lang && snap.status !== "ended") {
+    if (snap.status === "failed") retryNow();
+    return "ok";
+  }
+  // 새로고침 뒤 같은 QR 주소로 다시 들어온 경우: 보관해 둔 자막을 되살려서 이어 봄
+  if (snap.mode === "off") { const saved = loadSaved(); if (saved?.code === code && saved.lang === lang) { const r = await restoreLive(); if (r) return r; } }
+  leaveLive();
   set({ ...INITIAL, mode: "real", code, lang, status: "checking" });
   let info: SessionInfo | null;
   try {
@@ -148,9 +194,33 @@ export async function joinLive(rawCode: string, lang: Lang): Promise<JoinResult>
   if (snap.code !== code) return "error"; // 기다리는 사이 다른 곳으로 바뀜
   set({ info, micOn: info?.micOn ?? false });
   if (info?.status === "ended") { set({ status: "ended" }); return "ended"; }
-  if (!onlineHandler) { onlineHandler = () => { if (snap.status === "reconnecting" || snap.status === "failed") retryNow(); }; window.addEventListener("online", onlineHandler); }
+  watchOnline();
   attempts = 0;
   connectedOnce = false;
+  openSocket();
+  return "ok";
+}
+
+/** 새로고침·앱 재실행 뒤: 보관해 둔 세션이 있으면 받은 자막을 되살리고 다시 연결 (resume 으로 놓친 구간을 gap 으로 받음).
+ *  보관한 세션이 없거나, 그사이 끝났거나, 지금 다른 세션에 들어가 있으면 아무것도 안 함 */
+export async function restoreLive(): Promise<JoinResult | null> {
+  if (USE_MOCK || snap.mode !== "off") return null;
+  const saved = loadSaved();
+  if (!saved) return null;
+  set({ ...INITIAL, mode: "real", code: saved.code, lang: saved.lang, info: saved.info, items: saved.items.slice(-MAX_ITEMS), lastSeq: saved.lastSeq, status: "connecting" });
+  let info: SessionInfo | null;
+  try {
+    info = await fetchSession(saved.code);
+  } catch (e) {
+    if (e instanceof ApiError && e.kind === "not_found") { leaveLive(); return "not_found"; }
+    info = saved.info; // 서버에 잠깐 못 닿으면 소켓 재연결로 다시 확인
+  }
+  if (snap.code !== saved.code) return "error";
+  if (info?.status === "ended") { leaveLive(); return "ended"; } // 끝난 세션은 다시 띄우지 않음
+  set({ info, micOn: info?.micOn ?? false });
+  watchOnline();
+  attempts = 0;
+  connectedOnce = saved.lastSeq > 0; // 받은 자막이 있으면 연결되자마자 resume 을 보냄
   openSocket();
   return "ok";
 }
