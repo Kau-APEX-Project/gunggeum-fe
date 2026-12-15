@@ -22,18 +22,20 @@ export type VisitSnapshot = {
   visited: string[];                             // 스탬프를 받은 장소 id (앱을 껐다 켜도 유지)
   arrival: { poiId: string; t: number } | null;  // 도착 알림 대기 (T-13 에서 사용)
   position: { lat: number; lng: number } | null;
+  manualPoi: string | null;                      // 위치가 불확실할 때 목록에서 직접 고른 장소 id (GPS 가 다시 정확해지면 비움)
 };
 
 const KEY = "gunggeum.visit";
 const WEAK_ACCURACY = 25; // m. judge.mjs 의 maxAccuracy 와 같은 기준
 const WEAK_STREAK = 5;    // 나쁜 샘플이 연속 5번이면 "위치가 불확실"
+const GOOD_STREAK = 5;    // 직접 고른 위치가 있을 때, 좋은 샘플이 연속 5번이면 GPS 로 돌아감
 
 type Saved = { visited?: string[]; lastAudio?: Record<string, number> };
 function readSaved(): Saved {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Saved; } catch { return {}; }
 }
 
-let snap: VisitSnapshot = { tracking: "off", permission: "unknown", weakGps: false, accuracy: null, visited: readSaved().visited ?? [], position: null, arrival: null };
+let snap: VisitSnapshot = { tracking: "off", permission: "unknown", weakGps: false, accuracy: null, visited: readSaved().visited ?? [], position: null, arrival: null, manualPoi: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<VisitSnapshot>) {
   snap = { ...snap, ...patch };
@@ -43,6 +45,8 @@ const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listen
 export const useVisit = () => useSyncExternalStore(subscribe, () => snap);
 export const getVisit = () => snap;
 export const clearArrival = () => set({ arrival: null });
+/** 위치가 불확실할 때 "I'm here now" 로 고른 장소를 지금 위치로 씀. null 이면 다시 GPS 를 씀 */
+export const setManualPoi = (poiId: string | null) => set({ manualPoi: poiId });
 
 /**
  * 도착 알림에 보여 줄 "대표 장소"를 고름
@@ -83,15 +87,21 @@ function prepare() {
 
 // ---------- 위치 한 번(샘플)을 처리 ----------
 let badStreak = 0;
+let goodStreak = 0;
 function noteAccuracy(accuracy: number) {
   const rounded = Math.round(accuracy);
   if (rounded !== snap.accuracy) set({ accuracy: rounded });
   if (accuracy > WEAK_ACCURACY) {
     badStreak++;
+    goodStreak = 0;
     if (badStreak >= WEAK_STREAK && !snap.weakGps) set({ weakGps: true });
   } else {
     badStreak = 0;
-    if (snap.weakGps) set({ weakGps: false });
+    goodStreak++;
+    if (snap.manualPoi) {
+      // 직접 고른 위치는 좋은 샘플이 연속 GOOD_STREAK 번일 때만 풀어 줌 (정확도가 경계값에서 흔들려도 바로 사라지지 않게)
+      if (goodStreak >= GOOD_STREAK) set({ weakGps: false, manualPoi: null });
+    } else if (snap.weakGps) set({ weakGps: false });
   }
 }
 
@@ -145,6 +155,7 @@ function onError(err: GeolocationPositionError) {
  * maxM 을 주면 그 거리(m) 안일 때만 (기본 Infinity = 얼마나 멀든 가장 가까운 곳, 30 = 지금 그 전각 안)
  */
 export function whereNow(maxM = Infinity): string | undefined {
+  if (snap.manualPoi) return snap.manualPoi; // 직접 고른 위치가 있으면 그곳 ("I'm here now")
   return judge?.where(maxM) ?? undefined;
 }
 
@@ -167,7 +178,7 @@ export async function startVisitTracking(): Promise<void> {
 export function stopVisitTracking() {
   if (watchId !== null && typeof navigator !== "undefined") navigator.geolocation.clearWatch(watchId);
   watchId = null;
-  set({ tracking: "off", weakGps: false });
+  set({ tracking: "off", weakGps: false, manualPoi: null }); // 추적이 꺼지면 직접 고른 위치도 비움 (표시 없이 옛 위치가 쓰이지 않게)
 }
 
 /** 이미 위치 허용을 해 둔 사람은 지도 홈에 들어올 때 자동으로 추적을 시작 */
@@ -221,7 +232,7 @@ export function resetVisits() {
   try { localStorage.removeItem(KEY); } catch { /* 무시 */ }
   judge = null;
   preparing = null;
-  set({ visited: [], arrival: null, weakGps: false, accuracy: null });
+  set({ visited: [], arrival: null, weakGps: false, accuracy: null, manualPoi: null });
 }
 
 // 브라우저 콘솔(F12)에서 시험: gunggeumVisit.fakeWalk("place:geunjeongjeon-hall")
