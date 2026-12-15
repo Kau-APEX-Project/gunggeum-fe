@@ -60,6 +60,8 @@ async function loadStyle() {
     }
   }
   style.layers = style.layers.filter((l: any) => !HIDDEN_LAYERS.has(l.id));
+  const mask = style.layers.find((l: any) => l.id === "palace-mask-fill");
+  if (mask) mask.paint = { ...mask.paint, "fill-opacity": 0.5 };
   let labels: LabelData | null = null;
   const labelLayer = style.layers.find((l: any) => l.id === LABEL_LAYER);
   const labelUrl = labelLayer ? style.sources?.[labelLayer.source]?.data : undefined;
