@@ -22,12 +22,28 @@ export type AskTurn = {
 };
 
 const MAX_TURNS = 30;      // 화면에 쌓아 두는 최대 질문 수
-let turns: AskTurn[] = [];
-let nextId = 0;
+
+// 대화는 탭을 닫으면 사라지는 sessionStorage 에도 두어서 새로고침해도 이어짐 (답을 기다리던 질문은 실패로 바꿔 다시 보내기 버튼이 나오게)
+const SAVE_KEY = "gg.askTurns";
+function loadTurns(): AskTurn[] {
+  try {
+    const raw = sessionStorage.getItem(SAVE_KEY);
+    const list = raw ? (JSON.parse(raw) as AskTurn[]) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((t) => t && typeof t.id === "number" && typeof t.question === "string")
+      .map((t) => (t.status === "loading" ? { ...t, status: "error" as const, errorKind: "network" as const } : t));
+  } catch { return []; }
+}
+function saveTurns() {
+  try { if (turns.length) sessionStorage.setItem(SAVE_KEY, JSON.stringify(turns)); else sessionStorage.removeItem(SAVE_KEY); } catch { /* 저장 못 해도 동작 */ }
+}
+
+let turns: AskTurn[] = loadTurns();
+let nextId = turns.reduce((m, t) => Math.max(m, t.id), 0);
 let chatGen = 0;           // 새 대화를 시작하면 올라가는 번호 (이전 대화의 늦은 응답은 무시)
 const listeners = new Set<() => void>();
 function emit() { listeners.forEach((l) => l()); }
-function setTurns(next: AskTurn[]) { turns = next; emit(); }
+function setTurns(next: AskTurn[]) { turns = next; saveTurns(); emit(); }
 function patchTurn(id: number, patch: Partial<AskTurn>) { setTurns(turns.map((t) => (t.id === id ? { ...t, ...patch } : t))); }
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 
@@ -58,6 +74,14 @@ export function classify(r: AskResponse): AskKind {
 
 export const screenFor = (kind: AskKind): ScreenId =>
   kind === "route" ? "T-43" : kind === "amenity" ? "T-44" : kind === "noEvidence" ? "T-42" : "T-41"; // 코스 답변은 일반 답변과 같은 화면(T-41)에 카드가 붙음
+
+/** 새로고침 뒤 질문 화면을 되살릴 때 갈 화면 (대화가 없으면 null) */
+export function askRestoreScreen(): ScreenId | null {
+  const last = turns[turns.length - 1];
+  if (!last) return null;
+  if (last.status === "error") return last.errorKind === "rate_limit" ? "S-06" : "T-41";
+  return last.kind ? screenFor(last.kind) : "T-41";
+}
 
 // ---------- 후속 질문 (예전 임시 방법) ----------
 // 서버가 history 를 받게 되어 이제는 history 로 보냄. 질문 문장에 이전 질문을 덧붙이는 이 방법은 쓰지 않음(false)

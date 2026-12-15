@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { USE_MOCK, fetchSession, wsBase } from "@/lib/api";
 import { ApiError } from "@/lib/apiTypes";
-import type { Lang } from "@/lib/language";
+import { getLanguage, onLanguageChange, type Lang } from "@/lib/language";
 import { listenUrl, normalizeCode, parseServerMessage, pingMessage, resumeMessage, type LiveLine, type SessionInfo } from "@/lib/liveProtocol";
 
 //   관광객 실시간 자막(T-31)의 연결과 상태를 맡는 곳
@@ -173,18 +173,29 @@ function watchOnline() {
 export async function joinLive(rawCode: string, lang: Lang): Promise<JoinResult> {
   if (USE_MOCK) { startDemo(); return "ok"; }
   const code = normalizeCode(rawCode);
+  // 새로고침 뒤 같은 세션(QR 주소 다시 열기 포함)이면 보관해 둔 자막을 되살려서 이어 봄
+  if (pendingRestore) {
+    if (pendingRestore.code === code) { const r = await restoreLive(); if (r) return r; }
+  }
+  // 투어 중에 다른 코드를 넣은 경우: 새 코드가 맞는지 먼저 확인하고, 틀리면 보던 세션을 그대로 둠
+  let checked: SessionInfo | null | undefined;
+  if (snap.mode === "real" && snap.code && snap.code !== code && snap.status !== "ended" && snap.status !== "failed") {
+    try { checked = await fetchSession(code); } catch (e) {
+      const kind = e instanceof ApiError ? e.kind : "network";
+      if (pendingRestore) void restoreLive(); // 새로고침 직후라 아직 다시 붙기 전이면 보던 세션에 다시 연결
+      return kind === "not_found" ? "not_found" : kind === "rate_limit" ? "rate_limit" : "error";
+    }
+  }
   // 이미 같은 세션·같은 언어로 들어가 있으면 연결과 받은 자막을 그대로 둠 (끊겨 있으면 바로 다시 붙음)
   if (snap.mode === "real" && snap.code === code && snap.lang === lang && snap.status !== "ended") {
     if (snap.status === "failed") retryNow();
     return "ok";
   }
-  // 새로고침 뒤 같은 QR 주소로 다시 들어온 경우: 보관해 둔 자막을 되살려서 이어 봄
-  if (snap.mode === "off") { const saved = loadSaved(); if (saved?.code === code && saved.lang === lang) { const r = await restoreLive(); if (r) return r; } }
   leaveLive();
   set({ ...INITIAL, mode: "real", code, lang, status: "checking" });
   let info: SessionInfo | null;
   try {
-    info = await fetchSession(code);
+    info = checked !== undefined ? checked : await fetchSession(code);
   } catch (e) {
     const kind = e instanceof ApiError ? e.kind : "network";
     const failReason = kind === "not_found" ? "not_found" : kind === "rate_limit" ? "rate_limit" : "network";
@@ -201,13 +212,13 @@ export async function joinLive(rawCode: string, lang: Lang): Promise<JoinResult>
   return "ok";
 }
 
-/** 새로고침·앱 재실행 뒤: 보관해 둔 세션이 있으면 받은 자막을 되살리고 다시 연결 (resume 으로 놓친 구간을 gap 으로 받음).
- *  보관한 세션이 없거나, 그사이 끝났거나, 지금 다른 세션에 들어가 있으면 아무것도 안 함 */
+/** 새로고침 뒤: 보관해 둔 세션이 있으면 (앱이 뜰 때 이미 받은 자막을 화면에 채워 둠) 다시 연결 (resume 으로 놓친 구간을 gap 으로 받음).
+ *  보관한 세션이 없거나 그사이 끝났으면 아무것도 안 함 / 지움 */
 export async function restoreLive(): Promise<JoinResult | null> {
-  if (USE_MOCK || snap.mode !== "off") return null;
-  const saved = loadSaved();
-  if (!saved) return null;
-  set({ ...INITIAL, mode: "real", code: saved.code, lang: saved.lang, info: saved.info, items: saved.items.slice(-MAX_ITEMS), lastSeq: saved.lastSeq, status: "connecting" });
+  const saved = pendingRestore;
+  if (!saved || USE_MOCK) return null;
+  pendingRestore = null;
+  if (snap.lang !== getLanguage()) set({ lang: getLanguage() }); // 그사이 언어를 바꿨으면 새 언어로 연결
   let info: SessionInfo | null;
   try {
     info = await fetchSession(saved.code);
@@ -232,9 +243,29 @@ export function retryLive() {
 
 /** 자막 화면을 나갈 때: 연결을 닫고 모든 상태를 지움 */
 export function leaveLive() {
+  pendingRestore = null;
   closeSocket();
   if (onlineHandler) { window.removeEventListener("online", onlineHandler); onlineHandler = null; }
   attempts = 0;
   connectedOnce = false;
   set({ ...INITIAL });
 }
+
+// 앱이 뜰 때: 새로고침 전에 들어가 있던 세션을 바로 화면 상태로 채움 (자막 화면이 시안 자막을 잠깐 보이지 않게). 연결은 restoreLive 가 함
+let pendingRestore: Saved | null = USE_MOCK ? null : loadSaved();
+if (pendingRestore) {
+  const s = pendingRestore;
+  snap = { ...INITIAL, mode: "real", code: s.code, lang: s.lang, info: s.info, items: s.items.slice(-MAX_ITEMS), lastSeq: s.lastSeq, status: "connecting" };
+  lastSaved = `${s.code}|${s.lastSeq}|${s.items.length}|${s.info ? 1 : 0}`;
+}
+
+// 투어 중에 앱 언어를 바꾸면: 받은 자막은 두고 새 언어로 다시 연결 (Live Tour 탭이 로비를 거치지 않으므로 여기서 처리)
+onLanguageChange(() => {
+  const next = getLanguage();
+  if (snap.mode !== "real" || !snap.code || snap.lang === next || snap.status === "ended" || snap.status === "checking") return;
+  set({ lang: next });
+  closeSocket();
+  attempts = 0;
+  connectedOnce = snap.lastSeq > 0; // 받은 자막이 있으면 resume 으로 놓친 구간을 gap 으로 받음
+  openSocket();
+});

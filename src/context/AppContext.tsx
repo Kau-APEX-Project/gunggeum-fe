@@ -2,16 +2,25 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { hanbokShops, hbDateISO } from "@/data/hanbok";
 import { subtitles } from "@/data/subtitles";
 import { genSessionCode } from "@/lib/format";
-import { runAsk } from "@/lib/askStore";
+import { askRestoreScreen, runAsk } from "@/lib/askStore";
+import { isOnboarded } from "@/lib/onboarding";
+import { loadScreen, restoreCtx, saveScreen } from "@/lib/screenRestore";
 import type { HbBooking, HbRecord, ScreenId } from "@/types";
 
+// 새로고침이면 보던 화면에서 다시 시작 (온보딩을 끝낸 관람객, 또는 해설사 화면). 처음 열면 시작 화면
+function initialScreen() {
+  if (new URLSearchParams(location.search).get("cameraCompare") === "1") return { screen: "T-20" as ScreenId, history: [] as ScreenId[], placeId: null };
+  return loadScreen((s) => s.startsWith("G-") || isOnboarded(), (placeId) => restoreCtx(placeId, askRestoreScreen())) ?? { screen: "T-00" as ScreenId, history: [] as ScreenId[], placeId: null };
+}
+
 function useAppState() {
-  const [screen, setScreen] = useState<ScreenId>(() => new URLSearchParams(location.search).get("cameraCompare") === "1" ? "T-20" : "T-00");
-  const [history, setHistory] = useState<ScreenId[]>([]);
+  const [boot] = useState(initialScreen);
+  const [screen, setScreen] = useState<ScreenId>(boot.screen);
+  const [history, setHistory] = useState<ScreenId[]>(boot.history);
   // 폰의 뒤로가기(브라우저 기록)와 앱 안의 화면 기록을 맞추기 위한 값
   const historyRef = useRef(history);
   historyRef.current = history;
-  const screenRef = useRef<ScreenId>("T-00");
+  const screenRef = useRef<ScreenId>(boot.screen);
   const skipPop = useRef(false); // 앱 안의 뒤로가기 버튼이 history.back() 을 불렀을 때 그 popstate 는 건너뜀
   const [indexOpen, setIndexOpen] = useState(false);
   const [noun, setNoun] = useState<string | null>(null);
@@ -55,7 +64,10 @@ function useAppState() {
   const streamRef = useRef<HTMLDivElement>(null);
 
   // 지도 핀이나 목록에서 고른 건물의 id (건물 상세 화면이 이 id 로 정보를 찾음)
-  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(boot.placeId);
+
+  // 화면을 옮길 때마다 기억해 둠 (새로고침하면 여기서 다시 시작)
+  useEffect(() => { saveScreen(screen, history, selectedPlaceId); }, [screen, history, selectedPlaceId]);
 
   const guideMode = screen.startsWith("G-");
   const onboarding = ["T-00", "T-01", "T-02", "T-65A"].includes(screen);

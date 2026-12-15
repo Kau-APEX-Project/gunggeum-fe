@@ -32,5 +32,7 @@ export function setLanguage(next: Lang) {
 
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
 export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage);
+/** 언어가 바뀔 때 알림 (화면 밖에서 쓰는 곳: 실시간 자막을 새 언어로 다시 연결 등) */
+export const onLanguageChange = subscribe;
 
 export const languageLabel = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.chip])) as Record<Lang, string>;
