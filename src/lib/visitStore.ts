@@ -23,9 +23,17 @@ export type VisitSnapshot = {
   arrival: { poiId: string; t: number } | null;  // 도착 알림 대기 (T-13 에서 사용)
   position: { lat: number; lng: number } | null;
   manualPoi: string | null;                      // 위치가 불확실할 때 목록에서 직접 고른 장소 id (GPS 가 다시 정확해지면 비움)
+  mock: boolean;                                 // 모의 GPS(조이스틱) 사용 중
 };
 
 const KEY = "gunggeum.visit";
+const MOCK_KEY = "gunggeum.mockGps"; // 모의 GPS 켬/끔 기억 ("1" 켬, "0" 끔. 저장값이 없으면 개발 모드에서만 켬)
+function readMock(): boolean {
+  try {
+    const v = localStorage.getItem(MOCK_KEY);
+    return v === null ? SHOW_PROTOTYPE : v === "1";
+  } catch { return SHOW_PROTOTYPE; }
+}
 const WEAK_ACCURACY = 25; // m. judge.mjs 의 maxAccuracy 와 같은 기준
 const WEAK_STREAK = 5;    // 나쁜 샘플이 연속 5번이면 "위치가 불확실"
 const GOOD_STREAK = 5;    // 직접 고른 위치가 있을 때, 좋은 샘플이 연속 5번이면 GPS 로 돌아감
@@ -35,7 +43,7 @@ function readSaved(): Saved {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Saved; } catch { return {}; }
 }
 
-let snap: VisitSnapshot = { tracking: "off", permission: "unknown", weakGps: false, accuracy: null, visited: readSaved().visited ?? [], position: null, arrival: null, manualPoi: null };
+let snap: VisitSnapshot = { tracking: "off", permission: "unknown", weakGps: false, accuracy: null, visited: readSaved().visited ?? [], position: null, arrival: null, manualPoi: null, mock: readMock() };
 const listeners = new Set<() => void>();
 function set(patch: Partial<VisitSnapshot>) {
   snap = { ...snap, ...patch };
@@ -79,10 +87,22 @@ function prepare() {
       if (!zr.ok || !pr.ok) throw new Error("방문 판정 데이터를 불러오지 못했습니다 (visit/data/zones.geojson, pois.json)");
       zonesData = (await zr.json()) as Zones;
       poisData = (await pr.json()) as JudgePoi[];
-      judge = createJudge(zonesData, poisData, {}, readSaved());
+      judge = createJudge(zonesData, poisData, judgeOpts(), readSaved());
     })().catch((e) => { preparing = null; throw e; });
   }
   return preparing;
+}
+
+// 모의 GPS 판정 기준: 위치만 봄 (정확도·속도·공백 검사 없음, 영역 밖으로 나가면 바로 이탈) + 짧은 체류 시간
+//   실제 GPS(Mock GPS OFF)는 judge.mjs 기본값 그대로
+const MOCK_JUDGE = {
+  maxAccuracy: Infinity, stampAccuracy: Infinity, maxSpeed: Infinity, maxGap: Infinity, exitMargin: 0, exitSamples: 1,
+  dwellAudioSec: 1, // 도착 알림까지 (실제 7초)
+  dwellStampSec: 3, // 스탬프까지 (실제 25초)
+};
+const judgeOpts = () => (snap.mock ? MOCK_JUDGE : {});
+function resetJudge() {
+  if (judge && zonesData) judge = createJudge(zonesData, poisData, judgeOpts(), judge.saved());
 }
 
 // ---------- 위치 한 번(샘플)을 처리 ----------
@@ -121,11 +141,11 @@ function handleFix(fix: JudgeFix) {
   for (const e of events) {
     if (e.type === "audio") {
       arrival = { poiId: e.poiId, t: e.t };
-      void sendVisit(e.poiId, "audio", getLanguage());
+      if (!snap.mock) void sendVisit(e.poiId, "audio", getLanguage()); // 모의 GPS 방문은 서버 통계에 넣지 않음
     }
     if (e.type === "stamp") {
       if (!visited.includes(e.poiId)) visited = [...visited, e.poiId];
-      void sendVisit(e.poiId, "stamp", getLanguage());
+      if (!snap.mock) void sendVisit(e.poiId, "stamp", getLanguage());
     }
   }
   persist();
@@ -162,13 +182,20 @@ export function whereNow(maxM = Infinity): string | undefined {
 /** 위치 추적 시작. "Allow location" 버튼을 누를 때 부름 (브라우저가 허용 여부를 물어봄) */
 export async function startVisitTracking(): Promise<void> {
   if (snap.tracking !== "off") return;
-  if (typeof navigator === "undefined" || !("geolocation" in navigator)) { set({ permission: "unavailable" }); return; }
+  if (!snap.mock && (typeof navigator === "undefined" || !("geolocation" in navigator))) { set({ permission: "unavailable" }); return; }
   set({ tracking: "starting" });
   try {
     await prepare();
   } catch (e) {
     console.error("[visit] 판정기 준비 실패", e);
     set({ tracking: "off" });
+    return;
+  }
+  if (snap.mock) {
+    // 모의 GPS: 브라우저 위치 API 를 부르지 않고 권한도 묻지 않음
+    mockLastFix = 0;
+    mockTimer = setInterval(mockTick, MOCK_TICK_MS);
+    set({ tracking: "on", permission: "granted" });
     return;
   }
   watchId = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
@@ -178,17 +205,69 @@ export async function startVisitTracking(): Promise<void> {
 export function stopVisitTracking() {
   if (watchId !== null && typeof navigator !== "undefined") navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  if (mockTimer) clearInterval(mockTimer);
+  mockTimer = null;
+  mockVel = { e: 0, n: 0 };
   set({ tracking: "off", weakGps: false, manualPoi: null }); // 추적이 꺼지면 직접 고른 위치도 비움 (표시 없이 옛 위치가 쓰이지 않게)
 }
 
 /** 이미 위치 허용을 해 둔 사람은 지도 홈에 들어올 때 자동으로 추적을 시작 */
 export async function ensureVisitTracking(): Promise<void> {
   if (snap.tracking !== "off") return;
+  if (snap.mock) { await startVisitTracking(); return; }
   try {
     const status = await navigator.permissions?.query({ name: "geolocation" });
     if (status?.state === "granted") await startVisitTracking();
     else if (status?.state === "denied") set({ permission: "denied" });
   } catch { /* 권한 조회를 못 하는 브라우저: Allow location 을 누를 때 시작됩니다 */ }
+}
+
+// ---------- 모의 GPS (첫 화면 "Joystick GPS" 로 켬. 개발 모드는 기본으로 켬) ----------
+// 진짜 GPS 대신 화면에서 정한 위치와 조이스틱 이동을 같은 판정 경로(handleFix)에 넣음
+//   화면의 내 위치 점은 0.1초마다, 판정은 실제 GPS 처럼 1초마다 (판정 기준은 위 MOCK_JUDGE)
+const MOCK_TICK_MS = 100;
+const MOCK_START = { lat: 37.5765, lng: 126.9770 }; // 위치를 정하기 전 시작점 (흥례문 앞마당)
+let mockTimer: ReturnType<typeof setInterval> | null = null;
+let mockVel = { e: 0, n: 0 }; // m/s (동쪽, 북쪽)
+let mockLastFix = 0;
+
+function mockTick() {
+  const p = snap.position ?? MOCK_START;
+  if (mockVel.e || mockVel.n) {
+    const dt = MOCK_TICK_MS / 1000;
+    set({ position: { lat: p.lat + (mockVel.n * dt) / 111000, lng: p.lng + (mockVel.e * dt) / 88000 } });
+  }
+  const now = Date.now();
+  if (now - mockLastFix < 1000) return;
+  mockLastFix = now;
+  const q = snap.position ?? MOCK_START;
+  handleFix({ lat: q.lat, lng: q.lng, accuracy: 8, t: now });
+}
+
+/**
+ * 모의 GPS 켜기/끄기 (첫 화면의 "Joystick GPS" 또는 지도의 Mock GPS 버튼)
+ * 위치 추적 중이었으면 새 방식으로 다시 시작 (끄면 진짜 GPS 라 브라우저가 위치 권한을 물을 수 있음)
+ */
+export function setMockGps(on: boolean) {
+  try { localStorage.setItem(MOCK_KEY, on ? "1" : "0"); } catch { /* 이번 실행에서만 적용 */ }
+  if (on === snap.mock) return;
+  const wasTracking = snap.tracking !== "off";
+  stopVisitTracking();
+  set({ mock: on, position: null, permission: "unknown" });
+  resetJudge(); // 판정 기준을 모의/실제에 맞게 바꿈 (스탬프 기록은 유지)
+  if (wasTracking || on) void startVisitTracking(); // 모의 GPS 를 켤 때는 위치 허용을 건너뛴 경우에도 시작
+}
+
+/** 모의 GPS 위치를 바로 옮김 (모의 판정은 속도 검사를 하지 않아 순간 이동도 그대로 인정) */
+export function setMockPosition(lat: number, lng: number) {
+  if (!snap.mock) return;
+  mockLastFix = 0;
+  set({ position: { lat, lng } });
+}
+
+/** 조이스틱 이동 속도 (m/s) */
+export function setMockVelocity(e: number, n: number) {
+  mockVel = { e, n };
 }
 
 // ---------- 개발·시연용: 가짜로 걸어 들어가기 (PC 에서 확인) ----------
@@ -237,5 +316,5 @@ export function resetVisits() {
 
 // 브라우저 콘솔(F12)에서 시험: gunggeumVisit.fakeWalk("place:geunjeongjeon-hall")
 if (SHOW_PROTOTYPE && typeof window !== "undefined") {
-  Object.assign(window, { gunggeumVisit: { fakeWalk, stopFakeWalk, reset: resetVisits } });
+  Object.assign(window, { gunggeumVisit: { fakeWalk, stopFakeWalk, reset: resetVisits, setMockPosition } }); // 예: gunggeumVisit.setMockPosition(37.578546, 126.976992)
 }

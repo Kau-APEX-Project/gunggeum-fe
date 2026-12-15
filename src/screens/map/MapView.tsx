@@ -13,6 +13,7 @@ import { isFeatured, usePlaces, type Place } from "@/data/places";
 import { useNav } from "@/lib/navStore";
 import type { LngLat } from "@/lib/routeStore";
 import { useVisit } from "@/lib/visitStore";
+import { MockGps } from "@/screens/map/MockGps";
 
 const ml = ((maplibre as any).default ?? maplibre) as typeof maplibre;
 
@@ -437,6 +438,7 @@ export function MapView({ route = false, preview = false, selected = null, onPic
     {status !== "ready" && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 12, color: "var(--color-ink)", pointerEvents: "none" }}>
       {status === "error" ? t("map.unavailable") : t("map.loading")}
     </div>}
+    {visit.mock && !preview && status === "ready" && mapRef.current && <MockGps map={mapRef.current} />}
     {import.meta.env.DEV && notes.length > 0 && <div style={{ position: "absolute", top: 72, left: 6, right: 96, zIndex: 2, background: "rgba(255,255,255,.93)", color: "#b00020", fontSize: 10, lineHeight: 1.35, padding: "4px 6px", borderRadius: 6, pointerEvents: "none", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
       {notes.join("\n")}
     </div>}

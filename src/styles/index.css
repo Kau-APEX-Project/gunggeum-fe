@@ -226,3 +226,28 @@ html:lang(th) { line-height: 1.6; }
 .hb-size tbody th { font-weight: 700; }
 .hb-size-note { font-size: 10px; color: var(--color-ink); margin: 8px 0 0; line-height: 1.45; }
 .hb-breakdown > .hb-vat { font-size: 11px; color: var(--color-ink); }
+/* 모의 GPS 조종판 (Joystick GPS) */
+.mock-gps { position: absolute; z-index: 6; left: 12px; top: 50%; transform: translateY(-50%); width: 120px; padding: 6px 8px 8px; border-radius: 18px; background: rgba(255,255,255,.32); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); border: 1px solid rgba(255,255,255,.6); box-shadow: 0 4px 14px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: center; gap: 8px; user-select: none; -webkit-user-select: none; }
+.mock-gps.off { width: auto; padding: 4px 6px; gap: 0; }
+.mock-head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mock-grip { padding: 2px 4px; font-size: 13px; letter-spacing: -2px; color: rgba(38,38,38,.55); cursor: grab; touch-action: none; }
+.mock-grip:active { cursor: grabbing; }
+.mock-toggle { display: flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 12px; background: rgba(38,38,38,.08); font-size: 10px; font-weight: 700; color: var(--color-ink); }
+.mock-toggle b { width: 7px; height: 7px; border-radius: 50%; background: var(--color-gray); }
+.mock-toggle.on b { background: var(--color-green); box-shadow: 0 0 0 3px rgba(18,89,69,.2); }
+.mock-pad { position: relative; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.15) 0, rgba(38,38,38,.10) 100%); border: 1px solid rgba(38,38,38,.15); display: grid; place-items: center; touch-action: none; cursor: grab; }
+.mock-pad span { position: absolute; width: 0; height: 0; border: 4px solid transparent; opacity: .35; }
+.mock-pad .n { top: 5px; border-bottom-color: var(--color-ink); }
+.mock-pad .s { bottom: 5px; border-top-color: var(--color-ink); }
+.mock-pad .w { left: 5px; border-right-color: var(--color-ink); }
+.mock-pad .e { right: 5px; border-left-color: var(--color-ink); }
+.mock-pad i { border-radius: 50%; background: rgba(38,38,38,.55); border: 2px solid rgba(255,255,255,.8); box-shadow: 0 2px 6px rgba(0,0,0,.2); pointer-events: none; }
+.mock-actions { align-self: stretch; display: flex; gap: 4px; }
+.mock-actions button { flex: 1; padding: 4px 0; border-radius: 10px; background: rgba(255,255,255,.55); border: 1px solid rgba(38,38,38,.12); font-size: 10px; font-weight: 700; color: var(--color-ink); }
+.mock-actions button.on { background: rgba(38,38,38,.75); color: var(--color-on-dark); border-color: transparent; }
+.mock-cross { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 26px; font-weight: 300; color: var(--color-ink); opacity: .6; pointer-events: none; line-height: 1; }
+/* 상단 바 Joystick GPS 토글 (언어 버튼 옆) */
+.mock-top { display: flex; align-items: center; gap: 5px; margin-right: 5px; padding: 6px 10px; border: 1px solid rgba(255,255,255,.55); border-radius: 20px; background: transparent; color: var(--color-on-dark); font-size: 11px; font-weight: 700; }
+.mock-top b { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.55); }
+.mock-top.on { background: var(--color-bg); border-color: var(--color-bg); color: var(--color-ink); }
+.mock-top.on b { background: var(--color-green); box-shadow: 0 0 0 3px rgba(18,89,69,.2); }
