@@ -64,8 +64,9 @@ function useAppState() {
   function go(next: ScreenId, keepIndex = false) {
     // 지도·목록(goToPlace)이 아닌 곳에서 건물 상세로 오면 선택을 비워서 샘플 화면을 보여 줌
     if (next === "T-12") setSelectedPlaceId(null);
-    setHistory((items) => (next === screen ? items : [...items, screen]));
-    if (next !== screen) window.history.pushState({ gg: 1 }, ""); // 화면을 옮길 때마다 브라우저 기록도 한 칸 쌓음 (폰의 뒤로가기가 앱 안에서 한 화면 뒤로 가게)
+    // 온보딩 화면(T-00·T-01·T-02)에서 떠날 때는 기록을 쌓지 않고 바꿔치기해서, 폰의 뒤로가기가 온보딩으로 돌아가지 않게 함
+    setHistory((items) => (next === screen || onboarding ? items : [...items, screen]));
+    if (next !== screen) window.history[onboarding ? "replaceState" : "pushState"]({ gg: 1 }, ""); // 화면을 옮길 때마다 브라우저 기록도 한 칸 쌓음 (폰의 뒤로가기가 앱 안에서 한 화면 뒤로 가게)
     setScreen(next);
     setOpenTour(null);
     if (!keepIndex) setIndexOpen(false);
