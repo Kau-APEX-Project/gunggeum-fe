@@ -92,6 +92,7 @@ button { cursor: pointer; border: 0; background: none; }
 .hero-photo { height: 215px; width: 100%; font-size: 11px; }
 .detail-body { padding: 20px; }.detail-body h1 { font-size: 26px; margin: 8px 0 0; }.korean { color: var(--color-ink); margin: 3px 0 18px; font-size: 13px; }
 .detail-body .button > span { margin-left: auto; opacity: .8; font-weight: 400; font-size: 10px; }
+.detail-body .here-now { margin-top: 8px; }
 .detail-body h3 { margin: 24px 0 8px; font-size: 14px; }.body-copy { font-size: 13px; line-height: 1.62; margin: 0; }
 .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 22px; }.detail-actions .button { font-size: 11px; padding: 8px; }
 .form-section { margin: 28px 0; }.form-section h2 { font-size: 15px; margin: 0 0 5px; }.form-section > p { font-size: 11px; color: var(--color-ink); margin: 0 0 12px; }

@@ -11,7 +11,7 @@ import { useNav } from "@/lib/navStore";
 import { useOnline } from "@/lib/online";
 import { SHOW_HANBOK } from "@/lib/features";
 import { SHOW_PROTOTYPE } from "@/lib/prototype";
-import { clearArrival, ensureVisitTracking, representative, useVisit } from "@/lib/visitStore";
+import { clearArrival, ensureVisitTracking, representative, setManualPoi, useVisit } from "@/lib/visitStore";
 import { NoticeBanner } from "@/components/layout/NoticeBanner";
 import type { ScreenId } from "@/types";
 
@@ -28,6 +28,7 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   // 이미 위치 허용을 해 둔 사람은 지도 홈에 들어올 때 방문 판정을 자동으로 시작
   useEffect(() => { ensureVisitTracking(); }, []);
   const weak = !state && visit.tracking === "on" && visit.weakGps; // 실제 위치 정확도가 계속 나쁠 때 (S-03)
+  const manual = weak && visit.manualPoi ? places.find((p) => p.id === visit.manualPoi) : undefined; // 목록에서 "I'm here now" 로 고른 장소
   // 길 안내 중이면 안내 화면으로, 만들어 둔 코스가 있으면 그 코스로 돌아감 (다른 메뉴에 다녀와도 고른 코스가 사라지지 않게)
   const nav = useNav();
   const routeFab: { to: ScreenId; label: string } = nav.status === "active" || nav.status === "loading" ? { to: "T-16", label: t("map.fab.resume") }
@@ -46,7 +47,8 @@ export function MapHome({ state }: { state?: "offline" | "gps" | "arrival" }) {
   }, [toastOpen, visit.arrival?.t]);
   return <div className="map-screen">
     {offline && <div className="state-banner"><strong>{t("map.offline.title")}</strong> {t("map.offline.body")}</div>}
-    {(state === "gps" || weak) && <div className="state-banner"><strong>{t("map.gps.title")}</strong> {t("map.gps.body")}<button onClick={() => go("T-11")}>{t("map.gps.choose")}</button></div>}
+    {manual && <div className="state-banner"><strong>{t("map.gps.setTitle", { name: placeName(manual, lang) })}</strong> {t("map.gps.setBody")}<button onClick={() => go("T-11")}>{t("map.gps.change")}</button><button onClick={() => setManualPoi(null)}>{t("map.gps.useGps")}</button></div>}
+    {(state === "gps" || (weak && !manual)) && <div className="state-banner"><strong>{t("map.gps.title")}</strong> {t("map.gps.body")}<button onClick={() => go("T-11")}>{t("map.gps.choose")}</button></div>}
     {!state && !weak && !offline && <NoticeBanner />}
     <div className="map-tools"><button onClick={() => go("T-11")}><Icon name="list" size={17} /> {t("map.list")}</button>
       {SHOW_HANBOK && !state && <button onClick={() => setServicesOpen(!servicesOpen)} aria-expanded={servicesOpen}><Icon name="compass" size={17} /> {t("hanbok.map.services")}</button>}
