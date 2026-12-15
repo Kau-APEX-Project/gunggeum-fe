@@ -57,6 +57,7 @@ async function loadStyle() {
     if (typeof src.url === "string" && src.url.startsWith("pmtiles://")) {
       tilesUrl = abs(src.url.slice("pmtiles://".length));
       src.url = "pmtiles://" + tilesUrl;
+      src.bounds = [126.958, 37.562, 126.991, 37.5968]; // 파일에는 궁 안쪽 범위만 적혀 있어, 확대하면 궁 밖이 잘림
     }
   }
   style.layers = style.layers.filter((l: any) => !HIDDEN_LAYERS.has(l.id));
