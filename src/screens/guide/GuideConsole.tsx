@@ -6,7 +6,6 @@ import { useApp } from "@/context/AppContext";
 import { USE_MOCK, endSession } from "@/lib/api";
 import { ApiError } from "@/lib/apiTypes";
 import { fmt } from "@/lib/format";
-import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import { leaveGuide, retryGuide, setGuideLocation, setGuideMic, startGuide, useGuide, type MicState } from "@/lib/guideStore";
 import { saveSummary, useGuideSession } from "@/lib/sessionStore";
 import { guideErrorText } from "@/screens/guide/guideText";
@@ -29,7 +28,7 @@ export function GuideConsole() {
   const [endError, setEndError] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const { places } = usePlaces();
-  // 위치 선택 목록은 대표 전각(자기 자신이 권역 대표)만, 번호 순으로 보임
+  // 위치 선택 목록은 대표 전각(자기 자신이 권역 대표)만, 번호 순으로 보임. 시연 화면(배포본)에서도 보임
   const placeOptions = places.filter((p) => p.group === p.ko).sort((a, b) => a.serial - b.serial);
   const sentPlace = places.find((p) => p.id === guide.location);
 
@@ -79,12 +78,11 @@ export function GuideConsole() {
     {real && guide.sttError && <div className="form-notice" role="alert">{guide.sttError}</div>}
     <div className="recognized"><span>최근 인식된 문장</span><p>{recognized}</p></div>
     {real && <div className="participant-card"><div><span>현재 위치</span><strong>{sentPlace ? sentPlace.ko : "아직 보내지 않음"}</strong></div>
-      {SHOW_PROTOTYPE && <>
       <select aria-label="현재 위치 선택" value={manual ? guide.location ?? "" : ""} onChange={(e) => pickLocation(e.target.value)} style={{ width: "100%", marginTop: 8, padding: 8, borderRadius: 8, border: "1px solid var(--color-line)", background: "transparent", color: "inherit", font: "inherit" }}>
         <option value="">자동 (GPS)</option>
         {placeOptions.map((p) => <option key={p.id} value={p.id}>{p.ko} · {p.en}</option>)}
       </select>
-      <small>{manual ? "직접 고른 위치로 고정되었습니다. 자동 (GPS)를 고르면 다시 내 위치를 따라갑니다." : "GPS가 새로운 장소를 감지하면 자동으로 바뀝니다."}</small></>}</div>}
+      <small>{manual ? "직접 고른 위치로 고정되었습니다. 자동 (GPS)를 고르면 다시 내 위치를 따라갑니다." : "GPS가 새로운 장소를 감지하면 자동으로 바뀝니다."}</small></div>}
     <div className="participant-card"><div><span>언어별 인원</span><strong>{participants}</strong></div><div className="language-bar">{dist.map(([l, n, c]) => <i key={l} style={{ width: `${(n / total) * 100}%`, background: c }} />)}</div>
       {dist.map(([l, n, c]) => <div className="dist-row" key={l}><i style={{ background: c }} />{l}<b>{n}</b></div>)}</div>
     {endError && <p className="form-notice" role="alert">{endError}</p>}
