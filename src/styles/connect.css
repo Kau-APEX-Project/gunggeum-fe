@@ -81,6 +81,20 @@
 .current-route strong { font-size: 13px; }
 .current-route small { font-size: 10px; }
 
+/* 세션 QR 스캐너 (화면 전체를 덮음) */
+.qr-scan { position: fixed; inset: 0; z-index: 200; background: var(--color-ink); color: var(--color-on-dark); }
+.qr-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.qr-top { position: absolute; z-index: 2; top: 0; left: 0; right: 0; padding: 22px 15px 12px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(var(--color-ink), transparent); }
+.qr-top button { color: var(--color-on-dark); }
+.qr-top i { width: 24px; }
+.qr-frame { position: absolute; z-index: 2; left: 50%; top: 42%; width: min(68vw, 260px); aspect-ratio: 1; transform: translate(-50%, -50%); }
+.qr-frame span { position: absolute; width: 36px; height: 36px; border-color: var(--color-bg); }
+.qr-frame span:nth-child(1) { top: 0; left: 0; border-left: 3px solid; border-top: 3px solid; }
+.qr-frame span:nth-child(2) { top: 0; right: 0; border-right: 3px solid; border-top: 3px solid; }
+.qr-frame span:nth-child(3) { bottom: 0; left: 0; border-left: 3px solid; border-bottom: 3px solid; }
+.qr-frame span:nth-child(4) { bottom: 0; right: 0; border-right: 3px solid; border-bottom: 3px solid; }
+.qr-hint { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 60px; margin: 0; text-align: center; font-size: 13px; line-height: 1.5; text-shadow: 0 1px 3px var(--color-ink); }
+
 /* 건물 목록의 작은 사진 */
 .building-thumb { width: 76px; height: 60px; flex: none; overflow: hidden; }
 .building-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
