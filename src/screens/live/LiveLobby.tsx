@@ -8,6 +8,7 @@ import { USE_MOCK, fetchToursToday } from "@/lib/api";
 import { useLanguage } from "@/lib/language";
 import { parseScannedSession, type TourRow } from "@/lib/liveProtocol";
 import { joinLive, startDemo } from "@/lib/liveStore";
+import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import "@/styles/connect.css";
 
 // 시안(서버 연결 전)에서 보여 주는 예시 일정
@@ -67,7 +68,7 @@ export function LiveLobby() {
       {tours !== null && tours.length === 0 && <p className="lobby-note">{t("live.lobby.none")}</p>}
       {rows.map((row, i) => <div className="schedule-row" key={`${row.time}-${i}`}>
         <div className="schedule-main"><strong>{row.time}</strong><span><b>{row.title}</b><small>{t("live.lobby.koreanTour")}{row.guideName ? ` · ${row.guideName}` : ""}</small></span><em className={row.status === "live" ? "live" : ""}>{LABEL[row.status] ? t(LABEL[row.status]) : row.status}</em></div>
-        {row.status === "live" && <button className="row-action primary" disabled={joining} onClick={() => (row.sessionCode ? join(row.sessionCode) : (startDemo(), jump("T-31")))}>{t("live.lobby.join")}</button>}
+        {row.status === "live" && (row.sessionCode || SHOW_PROTOTYPE) && <button className="row-action primary" disabled={joining} onClick={() => (row.sessionCode ? join(row.sessionCode) : (startDemo(), jump("T-31")))}>{t("live.lobby.join")}</button>}
         {row.status === "upcoming" && <button className="row-action" onClick={() => setOpenTour(openTour === i ? null : i)}>{t("live.lobby.view")}</button>}
         {row.status === "ended" && <button className="row-action" disabled>{t("live.lobby.ended")}</button>}
         {openTour === i && <p className="tour-detail">{row.guideName ? t("live.lobby.detailGuide", { time: row.time, guide: row.guideName, button: t("live.lobby.join") }) : t("live.lobby.detail", { time: row.time, button: t("live.lobby.join") })}</p>}
@@ -78,6 +79,6 @@ export function LiveLobby() {
       {showCode && <div className="code-entry"><p>{t("live.lobby.scanHelp")}</p>
         <div className="code-row"><input value={code} maxLength={12} placeholder="GB-1042" aria-label={t("live.lobby.codeLabel")} onChange={(e) => { setCode(e.target.value); setJoinError(""); }} /><button disabled={!code.trim() || joining} onClick={() => join(code)}>{joining ? t("live.lobby.joining") : t("live.lobby.joinShort")}</button></div>
         {joinError && <p className="field-error" role="alert">{joinError}</p>}</div>}
-      <Button secondary onClick={() => { startDemo(); jump("T-31"); }}>{t("live.lobby.demo")}</Button><p className="availability-note">{t("live.lobby.availability")}</p></div>
+      {SHOW_PROTOTYPE && <Button secondary onClick={() => { startDemo(); jump("T-31"); }}>{t("live.lobby.demo")}</Button>}<p className="availability-note">{t("live.lobby.availability")}</p></div>
   </div>;
 }
