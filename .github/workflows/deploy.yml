@@ -1,0 +1,87 @@
+# main 에 합쳐지면: ci 검사 → 빌드 → (production 환경 승인) → S3 업로드 → CloudFront 캐시 비우기
+# AWS 키 없이 OIDC 로 역할을 빌림. 준비 순서와 되돌리기는 deploy/README.md
+name: deploy
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:   # 손으로 다시 배포할 때
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # AWS 권한이 없는 작업에서 빌드하고, 결과물만 배포 작업에 넘김
+  build:
+    needs: ci
+    # 리포 변수 DEPLOY_ENABLED 를 1 로 켜기 전에는 건너뜀
+    if: vars.DEPLOY_ENABLED == '1' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_API_BASE: ${{ vars.VITE_API_BASE }}
+      VITE_ASSET_BASE: ${{ vars.VITE_ASSET_BASE }}   # 비우면 앱과 같은 주소에서 지도·사진을 가져옴
+      VITE_SHOW_PROTOTYPE: 'false'
+    steps:
+      - name: 서버 주소 확인
+        run: |
+          # 비어 있으면 앱이 가짜 서버(mock)로 동작하므로 멈춤
+          [ -n "$VITE_API_BASE" ] || { echo "::error::리포 변수 VITE_API_BASE 가 비어 있음"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          lfs: true   # 아이콘·사진이 Git LFS 에 있음
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.34.3
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: 이미지가 LFS 주소 파일로 남지 않았는지 확인
+        run: |
+          if grep -rlI '^version https://git-lfs' dist; then
+            echo "::error::위 파일이 실제 내용이 아니라 Git LFS 주소 파일임"; exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://gunggeum.kr
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-2
+          mask-aws-account-id: true   # 공개 리포라 로그에서 가림
+      - name: S3 업로드 · 캐시 비우기
+        env:
+          BUCKET: ${{ secrets.S3_BUCKET }}
+          DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: bash deploy/upload.sh dist
+      - name: 배포 확인
+        run: bash deploy/verify.sh dist https://gunggeum.kr
