@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UploadOnly",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::<FE_BUCKET>/*"
+    },
+    {
+      "Sid": "KeepSharedData",
+      "Effect": "Deny",
+      "Action": "s3:PutObject",
+      "Resource": [
+        "arn:aws:s3:::<FE_BUCKET>/servermap/*",
+        "arn:aws:s3:::<FE_BUCKET>/visit/*",
+        "arn:aws:s3:::<FE_BUCKET>/photos/*",
+        "arn:aws:s3:::<FE_BUCKET>/camera/*",
+        "arn:aws:s3:::<FE_BUCKET>/camera-accuracy/*"
+      ]
+    },
+    {
+      "Sid": "ClearCache",
+      "Effect": "Allow",
+      "Action": ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+      "Resource": "arn:aws:cloudfront::<ACCOUNT_ID>:distribution/<FE_DISTRIBUTION_ID>"
+    }
+  ]
+}
