@@ -245,6 +245,7 @@
   "live.lobby.ended": "สิ้นสุดแล้ว",
   "live.lobby.liveNow": "กำลังถ่ายทอดสด",
   "live.lobby.upcoming": "เร็ว ๆ นี้",
+  "live.lobby.rejoin": "กลับไปที่ทัวร์สดของคุณ",
   "live.lobby.join": "เข้าร่วมทัวร์สด",
   "live.lobby.view": "ดูทัวร์",
   "live.lobby.detail": "เริ่มเวลา {time} เป็นภาษาเกาหลี คำบรรยายสดจะเปิดเมื่อไกด์เริ่มเซสชัน กลับมาตอนนั้นแล้วแตะ “{button}”",

@@ -7,7 +7,7 @@ import { useT, type MessageKey } from "@/i18n";
 import { USE_MOCK, fetchToursToday } from "@/lib/api";
 import { useLanguage } from "@/lib/language";
 import { parseScannedSession, type TourRow } from "@/lib/liveProtocol";
-import { joinLive, startDemo } from "@/lib/liveStore";
+import { isInLive, joinLive, startDemo, useLive } from "@/lib/liveStore";
 import { SHOW_PROTOTYPE } from "@/lib/prototype";
 import "@/styles/connect.css";
 
@@ -26,6 +26,7 @@ export function LiveLobby() {
   const { sessionLive, openTour, setOpenTour, go, jump } = useApp();
   const lang = useLanguage();
   const t = useT();
+  const live = useLive();
   const [tours, setTours] = useState<TourRow[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [showCode, setShowCode] = useState(false);
@@ -62,6 +63,7 @@ export function LiveLobby() {
   }
 
   return <div className="screen-pad">{scanning && <QrScanner onResult={onScanned} onClose={() => setScanning(false)} />}<div className="live-hero"><Icon name="tour" size={38} /><h1>{t("live.lobby.title")}</h1><p>{t("live.lobby.intro")}</p></div>
+    {isInLive(live) && <Button onClick={() => jump("T-31")}><Icon name="tour" /> {t("live.lobby.rejoin")}{live.code ? ` (${live.code})` : ""}</Button>}
     <h2 className="section-title">{t("live.lobby.today")}</h2><div className="schedule">
       {!USE_MOCK && tours === null && !loadFailed && <p className="lobby-note" role="status">{t("live.lobby.loading")}</p>}
       {loadFailed && <p className="lobby-note" role="alert">{t("live.lobby.loadFail")}</p>}
